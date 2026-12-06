@@ -10,6 +10,7 @@ import PageEditor from './PageEditor';
 import StylePanel from './StylePanel';
 import LinksCard from './LinksCard';
 import AutoTailor from './AutoTailor';
+import type { Level } from './lib/autoTailor';
 
 interface Props {
   jobTitle: string;
@@ -29,6 +30,8 @@ interface Props {
   onShare: () => void;
   scoreOf: (resume: string) => number;
   onAutoTailor: (resume: string, added: string[]) => void;
+  autoDone: { level: Level; labels: string[] } | null;
+  onDismissAuto: () => void;
 }
 
 type DocTab = 'page' | 'text' | 'pdf';
@@ -98,6 +101,8 @@ export default function EditPage(p: Props) {
                 onApply={p.onAutoTailor}
                 canUndo={p.canUndo}
                 onUndo={p.onUndo}
+                justDone={p.autoDone}
+                onDismiss={p.onDismissAuto}
               />
               <div className="card">
                 <h3>Keywords to add one by one</h3>

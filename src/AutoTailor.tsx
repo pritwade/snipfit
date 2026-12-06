@@ -10,6 +10,8 @@ interface Props {
   onApply: (resume: string, added: string[]) => void;
   canUndo: boolean;
   onUndo: () => void;
+  justDone: { level: Level; labels: string[] } | null; // from the one-click button on the main page
+  onDismiss: () => void;
 }
 
 const LEVEL_NOTE: Record<Level, string> = {
@@ -18,8 +20,8 @@ const LEVEL_NOTE: Record<Level, string> = {
 };
 
 // One card that tailors the resume in one go. Every change is listed and can be unticked first.
-export default function AutoTailor({ resume, result, posting, scoreOf, onApply, canUndo, onUndo }: Props) {
-  const [level, setLevel] = useState<Level>('light');
+export default function AutoTailor({ resume, result, posting, scoreOf, onApply, canUndo, onUndo, justDone, onDismiss }: Props) {
+  const [level, setLevel] = useState<Level>(justDone?.level ?? 'light');
   const [ticked, setTicked] = useState<Set<string>>(new Set()); // skills the user says they have
   const [unticked, setUnticked] = useState<Set<string>>(new Set()); // suggested changes the user turned off
   const [done, setDone] = useState('');
@@ -62,6 +64,23 @@ export default function AutoTailor({ resume, result, posting, scoreOf, onApply, 
           ))}
         </div>
       </div>
+      {justDone && (
+        <div className="at-done" role="status">
+          <button className="icon" onClick={onDismiss} aria-label="Close">×</button>
+          {justDone.labels.length ? (
+            <>
+              <strong>Auto-tailored ({justDone.level === 'light' ? 'Light' : 'Strong'}): {justDone.labels.length} change{justDone.labels.length === 1 ? '' : 's'} made</strong>
+              <ul>{justDone.labels.map(l => <li key={l}>{l}</li>)}</ul>
+            </>
+          ) : (
+            <strong>Your resume already had the order and spelling this job wants.</strong>
+          )}
+          <p className="small">
+            {adds.length > 0 ? 'Last step: tick the skills below that you really have, then Apply.' : 'Check the page on the right.'}
+            {justDone.labels.length > 0 && canUndo && <> <button className="link small" onClick={() => { onUndo(); onDismiss(); }}>Undo all</button></>}
+          </p>
+        </div>
+      )}
       <p className="muted small">{LEVEL_NOTE[level]} It never writes new sentences.</p>
 
       {plan.changes.length === 0 ? (

@@ -558,3 +558,9 @@ a.logo:hover { opacity: 0.8; }
 .at-detail { display: block; margin-top: 2px; }
 .at-foot { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
 .at-foot .up { color: var(--good); }
+.resume-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.quick-tailor { display: flex; align-items: center; gap: 8px; }
+.at-done { position: relative; margin: 10px 0; padding: 10px 32px 10px 12px; border-radius: 8px; background: var(--accent-soft); font-size: 14px; }
+.at-done ul { margin: 6px 0; padding-left: 18px; }
+.at-done p { margin: 4px 0 0; }
+.at-done .icon { position: absolute; top: 6px; right: 6px; }
