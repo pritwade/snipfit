@@ -59,7 +59,7 @@ function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function countPhrase(normText: string, phrase: string): number {
+export function countPhrase(normText: string, phrase: string): number {
   const p = norm(phrase);
   if (!p) return 0;
   const re = new RegExp(`(?<![a-z0-9#+])${escapeRe(p)}(?![a-z0-9#+])`, 'g');
@@ -71,7 +71,7 @@ function countExact(raw: string, word: string): number {
   return (raw.match(re) || []).length;
 }
 
-function skillCount(raw: string, normText: string, skill: (typeof SKILLS)[number]): number {
+export function skillCount(raw: string, normText: string, skill: (typeof SKILLS)[number]): number {
   let n = 0;
   for (const a of new Set(skill.aliases)) {
     // Ambiguous short names (R, Go) are only matched in their exact case, below.
@@ -83,11 +83,11 @@ function skillCount(raw: string, normText: string, skill: (typeof SKILLS)[number
   return n;
 }
 
-function tokens(normText: string): string[] {
+export function tokens(normText: string): string[] {
   return normText.split(' ').map(t => t.replace(/^[./']+|[./']+$/g, '')).filter(Boolean);
 }
 
-function isContentWord(t: string): boolean {
+export function isContentWord(t: string): boolean {
   return t.length > 2 && !STOPWORDS.has(t) && !/^\d+$/.test(t);
 }
 

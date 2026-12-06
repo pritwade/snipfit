@@ -1,3 +1,5 @@
+import type { Checklist, Requirement } from './lib/requirements';
+import { formatYears } from './lib/requirements';
 import { useState } from 'react';
 import type { Term } from './lib/match';
 import { whereItFits } from './lib/tailor';
@@ -104,5 +106,80 @@ export function ScoreRing({ score, size = 110 }: { score: number; size?: number 
         strokeDasharray={`${(score / 100) * c} ${c}`} transform="rotate(-90 55 55)" />
       <text x="55" y="62" textAnchor="middle" fontSize="24" fontWeight="700" fill="var(--ink)">{score}%</text>
     </svg>
+  );
+}
+
+// ---------- Requirements checklist ----------
+
+const STATUS_LABEL = { met: 'Met', partial: 'Partly met', missing: 'Missing' } as const;
+const STATUS_ICON = { met: '✓', partial: '!', missing: '✕' } as const;
+
+export function RequirementsCard({ checklist, onPick, collapsible = false }: {
+  checklist: Checklist;
+  onPick?: (skill: string) => void; // click a missing skill to see where it fits
+  collapsible?: boolean;
+}) {
+  const { items, met, partial, missing, yearsYou } = checklist;
+  if (!items.length) return null;
+  const required = items.filter(i => !i.preferred);
+  const preferred = items.filter(i => i.preferred);
+  const summary = `${met} of ${items.length} met${partial ? ` · ${partial} partly` : ''}${missing ? ` · ${missing} missing` : ''}`;
+
+  const body = (
+    <>
+      <div className="req-bar" aria-hidden="true">
+        <span className="met" style={{ flex: met }} />
+        <span className="partial" style={{ flex: partial }} />
+        <span className="missing" style={{ flex: missing }} />
+      </div>
+      {yearsYou !== null && <p className="muted small">Your resume's job dates add up to about {formatYears(yearsYou)} of experience.</p>}
+      {required.length > 0 && <ReqGroup title={preferred.length ? 'Required' : ''} items={required} onPick={onPick} />}
+      {preferred.length > 0 && <ReqGroup title="Nice to have" items={preferred} onPick={onPick} />}
+    </>
+  );
+
+  if (collapsible) {
+    return (
+      <details className="card req-card" open>
+        <summary><span className="summary-title">Requirements checklist</span> <span className="muted small">{summary}</span></summary>
+        {body}
+      </details>
+    );
+  }
+  return (
+    <div className="card req-card">
+      <h3>Requirements checklist</h3>
+      <p className="muted">{summary}</p>
+      {body}
+    </div>
+  );
+}
+
+function ReqGroup({ title, items, onPick }: { title: string; items: Requirement[]; onPick?: (s: string) => void }) {
+  return (
+    <div className="req-group">
+      {title && <span className="group-name">{title}</span>}
+      <ul className="req-list">
+        {items.map((r, i) => (
+          <li key={i} className={`req-item ${r.status}`}>
+            <span className="req-icon" aria-label={STATUS_LABEL[r.status]} title={STATUS_LABEL[r.status]}>{STATUS_ICON[r.status]}</span>
+            <div className="req-body">
+              <p className="req-text">{r.text}</p>
+              {(r.found.length > 0 || r.missing.length > 0) && (
+                <p className="req-skills">
+                  {r.found.map(s => <span key={s} className="mini have">✓ {s}</span>)}
+                  {r.missing.map(s =>
+                    onPick
+                      ? <button key={s} className="mini lack" onClick={() => onPick(s)} title="See where it fits">+ {s}</button>
+                      : <span key={s} className="mini lack">✕ {s}</span>,
+                  )}
+                </p>
+              )}
+              {r.note && <p className="req-note">{r.note}</p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import type { MatchResult, Term } from './lib/match';
 import { mentions } from './lib/match';
 import { loadStyle, saveStyle, type ResumeStyle } from './lib/style';
-import { ScoreRing, TailorPanel, TermList, verdict, wordCount } from './components';
+import { RequirementsCard, ScoreRing, TailorPanel, TermList, verdict, wordCount } from './components';
+import type { Checklist } from './lib/requirements';
 import ResumePreview, { DownloadButtons } from './ResumePreview';
 import PageEditor from './PageEditor';
 import StylePanel from './StylePanel';
@@ -12,6 +13,7 @@ interface Props {
   resume: string;
   setResume: (r: string) => void;
   result: MatchResult;
+  checklist: Checklist | null;
   keptLines: string[];
   lastAdded: string[];
   onAddTerm: (t: Term) => void;
@@ -84,6 +86,14 @@ export default function EditPage(p: Props) {
               </p>
             )}
           </div>
+
+          {p.checklist && (
+            <RequirementsCard
+              checklist={p.checklist}
+              collapsible
+              onPick={name => { if (p.result.missing.some(m => m.name === name)) setSelected(name); }}
+            />
+          )}
 
           <StylePanel style={style} onChange={setStyle} />
 

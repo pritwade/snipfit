@@ -333,3 +333,29 @@ textarea.editor { min-height: 520px; height: calc(100vh - 330px); }
 .p-item.entry { margin-top: calc(5pt * var(--pg) + var(--ipush, 0px)); }
 .p-item.bullet { margin-top: calc(1.5pt * var(--pg) + var(--ipush, 0px)); }
 .p-item.para { margin-top: calc(3pt * var(--pg) + var(--ipush, 0px)); }
+
+/* Requirements checklist */
+.req-card > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.req-card > summary::-webkit-details-marker { display: none; }
+.req-card > summary .summary-title { font-weight: 600; font-size: 15px; }
+.req-card[open] > summary { margin-bottom: 8px; }
+.req-bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--line); margin: 6px 0 10px; gap: 2px; }
+.req-bar .met { background: var(--good); }
+.req-bar .partial { background: var(--warn); }
+.req-bar .missing { background: var(--bad); }
+.req-group { margin-top: 8px; }
+.req-list { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.req-item { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; }
+.req-icon { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; margin-top: 1px; }
+.req-item.met .req-icon { background: #e3f1e8; color: var(--good); }
+.req-item.partial .req-icon { background: #fbf0d9; color: #a06d0c; }
+.req-item.missing .req-icon { background: #fbe7e4; color: var(--bad); }
+.req-text { margin: 0; font-size: 14px; }
+.req-item.met .req-text { color: var(--muted); }
+.req-skills { margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.mini { font-size: 11.5px; padding: 1px 8px; border-radius: 999px; border: none; font-family: inherit; }
+.mini.have { background: var(--accent-soft); color: var(--accent); }
+.mini.lack { background: var(--missing-bg); color: var(--missing-ink); }
+button.mini.lack { cursor: pointer; }
+button.mini.lack:hover { outline: 1px solid var(--missing-ink); }
+.req-note { margin: 3px 0 0; font-size: 12px; color: var(--muted); }

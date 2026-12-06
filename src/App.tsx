@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cleanJD, type Section } from './lib/cleanJD';
 import { match, mentions, type Term } from './lib/match';
-import { ScoreRing, TailorPanel, TermList, resumeTitle, verdict, wordCount } from './components';
+import { RequirementsCard, ScoreRing, TailorPanel, TermList, resumeTitle, verdict, wordCount } from './components';
+import { buildChecklist } from './lib/requirements';
 import EditPage from './EditPage';
 import { SAMPLE_JD, SAMPLE_RESUME } from './lib/samples';
 import { readResumeFile } from './lib/importResume';
@@ -56,6 +57,11 @@ export default function App() {
 
   const result = useMemo(
     () => (jd.trim() && resume.trim() ? match(cleaned, resume) : null),
+    [cleaned, resume, jd],
+  );
+
+  const checklist = useMemo(
+    () => (jd.trim() && resume.trim() ? buildChecklist(cleaned, resume) : null),
     [cleaned, resume, jd],
   );
 
@@ -165,6 +171,7 @@ export default function App() {
         resume={resume}
         setResume={setResume}
         result={result}
+        checklist={checklist}
         keptLines={keptLines}
         lastAdded={lastAdded}
         onAddTerm={addTerm}
@@ -347,6 +354,13 @@ export default function App() {
                   </p>
                 </div>
               </div>
+
+              {checklist && (
+                <RequirementsCard
+                  checklist={checklist}
+                  onPick={name => { if (result.missing.some(m => m.name === name)) setSelected(name); }}
+                />
+              )}
 
               <div className="card">
                 <h3>Missing keywords</h3>
