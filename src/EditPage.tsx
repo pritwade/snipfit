@@ -7,6 +7,7 @@ import type { Checklist } from './lib/requirements';
 import ResumePreview, { DownloadButtons } from './ResumePreview';
 import PageEditor from './PageEditor';
 import StylePanel from './StylePanel';
+import LinksCard from './LinksCard';
 
 interface Props {
   jobTitle: string;
@@ -94,6 +95,8 @@ export default function EditPage(p: Props) {
               onPick={name => { if (p.result.missing.some(m => m.name === name)) setSelected(name); }}
             />
           )}
+
+          <LinksCard resume={p.resume} onChange={p.setResume} collapsible />
 
           <StylePanel style={style} onChange={setStyle} resume={p.resume} />
 

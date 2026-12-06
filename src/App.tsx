@@ -4,6 +4,7 @@ import { match, mentions, type Term } from './lib/match';
 import { RequirementsCard, ScoreRing, TailorPanel, TermList, resumeTitle, verdict, wordCount } from './components';
 import { buildChecklist } from './lib/requirements';
 import EditPage from './EditPage';
+import LinksCard from './LinksCard';
 import { SAMPLE_JD, SAMPLE_RESUME } from './lib/samples';
 import { readResumeFile } from './lib/importResume';
 import { addToSkills, guessJobTitle } from './lib/tailor';
@@ -321,6 +322,8 @@ export default function App() {
               </>
             )}
           </div>
+
+          {resume.trim() && !editing && <LinksCard resume={resume} onChange={setResume} collapsible />}
 
           {result && (
             <div className="save-row">

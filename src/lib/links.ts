@@ -56,3 +56,87 @@ export function linkMarkup(text: string, url: string): string {
   if (bare(t) === bare(url)) return text;
   return `[${t}](${url})`;
 }
+
+// ---------- Finding and checking the links in a resume ----------
+
+export interface FoundLink {
+  text: string; // what the reader sees
+  url: string;
+  raw: string; // exactly as written in the resume text
+  index: number; // where it starts in the resume text
+  line: number; // 1-based line number
+  warnings: string[];
+}
+
+// Every link in the resume, in order, with anything that looks wrong about it.
+export function listLinks(resume: string): FoundLink[] {
+  const found: FoundLink[] = [];
+  const lineStarts = [0];
+  for (let i = 0; i < resume.length; i++) if (resume[i] === '\n') lineStarts.push(i + 1);
+  const lineOf = (idx: number) => lineStarts.filter(s => s <= idx).length;
+
+  const taken: [number, number][] = [];
+  for (const m of resume.matchAll(MD_LINK)) {
+    const index = m.index ?? 0;
+    taken.push([index, index + m[0].length]);
+    found.push({ text: m[1], url: normalizeUrl(m[2]), raw: m[0], index, line: lineOf(index), warnings: [] });
+  }
+  for (const m of resume.matchAll(BARE)) {
+    const index = m.index ?? 0;
+    if (taken.some(([a, b]) => index >= a && index < b)) continue; // part of a [text](url) link
+    const raw = m[0].replace(/[.)\]]+$/, '');
+    found.push({ text: raw, url: normalizeUrl(raw), raw, index, line: lineOf(index), warnings: [] });
+  }
+  found.sort((a, b) => a.index - b.index);
+
+  const seen = new Map<string, number>();
+  for (const l of found) {
+    l.warnings = checkLink(l.text, l.url);
+    const key = l.url.toLowerCase().replace(/\/$/, '');
+    seen.set(key, (seen.get(key) ?? 0) + 1);
+  }
+  for (const l of found) {
+    if ((seen.get(l.url.toLowerCase().replace(/\/$/, '')) ?? 0) > 1) l.warnings.push('Same address appears more than once.');
+  }
+  return found;
+}
+
+const SITE_WORDS: [RegExp, RegExp, string][] = [
+  [/linkedin/i, /linkedin\.com/i, 'LinkedIn'],
+  [/github/i, /github\.(com|io)/i, 'GitHub'],
+  [/gitlab/i, /gitlab\.com/i, 'GitLab'],
+  [/kaggle/i, /kaggle\.com/i, 'Kaggle'],
+  [/behance/i, /behance\.net/i, 'Behance'],
+  [/tableau/i, /tableau\.com/i, 'Tableau Public'],
+];
+
+export function checkLink(text: string, url: string): string[] {
+  const w: string[] = [];
+  if (url.startsWith('mailto:')) {
+    if (!/^mailto:[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(url)) w.push('This email address looks incomplete.');
+    return w;
+  }
+  let host = '';
+  let path = '';
+  try {
+    const u = new URL(url);
+    host = u.hostname;
+    path = u.pathname;
+  } catch {
+    return ['This address is not a valid web address.'];
+  }
+  if (!/\.[a-z]{2,}$/i.test(host)) w.push('The address has no ending like .com, so it probably won\'t open.');
+  if (url.startsWith('http://')) w.push('Uses http:// instead of https://. Most sites work with https.');
+  for (const [word, site, name] of SITE_WORDS) {
+    if (word.test(text) && !site.test(host)) w.push(`Says "${name}" but goes to ${host}.`);
+  }
+  if (/linkedin\.com$/i.test(host) && !/^\/(in|pub|company)\//i.test(path)) w.push('LinkedIn profile links usually look like linkedin.com/in/your-name.');
+  if (/github\.com$/i.test(host) && (path === '/' || path === '')) w.push('Goes to the GitHub home page, not your profile.');
+  return w;
+}
+
+// Replaces one link in the resume text. Empty url = turn it back into plain text.
+export function replaceLink(resume: string, link: FoundLink, text: string, url: string): string {
+  const next = url.trim() ? linkMarkup(text || link.text, normalizeUrl(url)) : (text || link.text);
+  return resume.slice(0, link.index) + next + resume.slice(link.index + link.raw.length);
+}
