@@ -132,7 +132,7 @@ export default function EditPage(p: Props) {
           {tab === 'page' && (
             <>
               <p className="muted small doc-hint">Click any text to edit it. Drag ⋮⋮ to move a section or a line. Enter adds a bullet below.</p>
-              <PageEditor resume={p.resume} onChange={p.setResume} style={style} />
+              <PageEditor resume={p.resume} onChange={p.setResume} style={style} onMargins={m => setStyle({ ...style, margins: m })} />
             </>
           )}
 

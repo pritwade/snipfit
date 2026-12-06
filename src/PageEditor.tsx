@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, pointerWithin, useSensor, useSensors,
   type CollisionDetection, type DragEndEvent, type DragOverEvent, type DragStartEvent,
@@ -6,7 +6,7 @@ import {
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { fromEditDoc, parseResume, toEditDoc, toText, uid, type EditDoc, type EditSection, type Item } from './lib/resumeModel';
-import { FONT_NAMES, GAP_FACTOR, LINE_FACTOR, MARGIN_PT, type ResumeStyle } from './lib/style';
+import { FONT_NAMES, GAP_FACTOR, LINE_FACTOR, clampMargin, toInches, type Margins, type ResumeStyle } from './lib/style';
 
 // The on-page editor: click any text to change it, drag ⋮⋮ handles to reorder sections and lines.
 // Layout stays one column, so ATS systems still read it top to bottom.
@@ -15,9 +15,10 @@ interface Props {
   resume: string;
   onChange: (text: string) => void;
   style: ResumeStyle;
+  onMargins: (m: Margins) => void;
 }
 
-export default function PageEditor({ resume, onChange, style }: Props) {
+export default function PageEditor({ resume, onChange, style, onMargins }: Props) {
   const [doc, setDoc] = useState<EditDoc>(() => toEditDoc(parseResume(resume)));
   const lastText = useRef(resume);
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -142,14 +143,16 @@ export default function PageEditor({ resume, onChange, style }: Props) {
   };
 
   // ---------- Page look, from the design settings ----------
-  const m = MARGIN_PT[style.margin];
+  const m = style.margins;
   const pageVars = {
     '--pf': FONT_NAMES[style.font].web,
     '--ps': `${style.size}pt`,
     '--plh': String(LINE_FACTOR[style.spacing]),
     '--pg': String(GAP_FACTOR[style.spacing]),
-    '--pmx': `${m.x}pt`,
-    '--pmy': `${m.y}pt`,
+    '--pmt': `${m.top}pt`,
+    '--pmb': `${m.bottom}pt`,
+    '--pml': `${m.left}pt`,
+    '--pmr': `${m.right}pt`,
     '--palign': style.nameAlign,
   } as CSSProperties;
 
@@ -171,8 +174,8 @@ export default function PageEditor({ resume, onChange, style }: Props) {
     const el = pageRef.current;
     if (!el || !zoom) return;
     const ptToPx = 96 / 72;
-    const usable = (792 - 2 * m.y) * ptToPx;
-    const top = m.y * ptToPx;
+    const usable = (792 - m.top - m.bottom) * ptToPx;
+    const top = m.top * ptToPx;
     const h = el.getBoundingClientRect().height / zoom; // unzoomed page height
     const lines: number[] = [];
     for (let y = top + usable; y < h - 20; y += usable) lines.push(Math.round(y));
@@ -234,6 +237,8 @@ export default function PageEditor({ resume, onChange, style }: Props) {
         </DndContext>
 
         <button className="p-add section-add" onClick={addSection}>+ Add section</button>
+
+        <MarginGuides margins={m} zoom={zoom} onChange={onMargins} />
 
         {pageBreaks.map((y, i) => (
           <div key={i} className="p-break" style={{ top: y }} aria-hidden="true"><span>Page {i + 2} starts about here</span></div>
@@ -369,5 +374,83 @@ function Editable({ value, onChange, className = '', placeholder, autoFocus, onK
         document.execCommand('insertText', false, text);
       }}
     />
+  );
+}
+
+// ---------- Margin guides you can drag ----------
+
+type Side = keyof Margins;
+const PX_PER_PT = 96 / 72;
+
+function MarginGuides({ margins, zoom, onChange }: { margins: Margins; zoom: number; onChange: (m: Margins) => void }) {
+  const [drag, setDrag] = useState<Side | null>(null);
+  const start = useRef<{ x: number; y: number; m: Margins } | null>(null);
+
+  const down = (side: Side) => (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    start.current = { x: e.clientX, y: e.clientY, m: margins };
+    setDrag(side);
+  };
+  const move = (side: Side) => (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (drag !== side || !start.current) return;
+    // Screen pixels -> page pixels (undo the zoom) -> points.
+    const dx = (e.clientX - start.current.x) / zoom / PX_PER_PT;
+    const dy = (e.clientY - start.current.y) / zoom / PX_PER_PT;
+    const s = start.current.m;
+    const next = { ...s };
+    if (side === 'top') next.top = clampMargin(s.top + dy);
+    if (side === 'bottom') next.bottom = clampMargin(s.bottom - dy);
+    if (side === 'left') next.left = clampMargin(s.left + dx);
+    if (side === 'right') next.right = clampMargin(s.right - dx);
+    onChange(next);
+  };
+  const up = () => { setDrag(null); start.current = null; };
+
+  // Arrow keys nudge a guide by 0.05 inch, for keyboard users and fine tuning.
+  const key = (side: Side) => (e: React.KeyboardEvent) => {
+    const step = 3.6;
+    const sign = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
+    if (!sign) return;
+    e.preventDefault();
+    const inward = side === 'top' || side === 'left' ? sign : -sign;
+    onChange({ ...margins, [side]: clampMargin(margins[side] + inward * step) });
+  };
+
+  const px = (pt: number) => pt * PX_PER_PT;
+  const sides: { side: Side; label: string }[] = [
+    { side: 'top', label: 'Top' }, { side: 'bottom', label: 'Bottom' }, { side: 'left', label: 'Left' }, { side: 'right', label: 'Right' },
+  ];
+
+  return (
+    <div className={`guides ${drag ? 'dragging' : ''}`} aria-hidden={false}>
+      <div className="guide h" style={{ top: px(margins.top) }} />
+      <div className="guide h" style={{ top: 1056 - px(margins.bottom) }} />
+      <div className="guide v" style={{ left: px(margins.left) }} />
+      <div className="guide v" style={{ right: px(margins.right) }} />
+      {sides.map(({ side, label }) => {
+        const pos: CSSProperties =
+          side === 'top' ? { top: px(margins.top), left: '50%' } :
+          side === 'bottom' ? { top: 1056 - px(margins.bottom), left: '50%' } :
+          side === 'left' ? { left: px(margins.left), top: 528 } :
+          { right: px(margins.right), top: 528 };
+        return (
+          <button
+            key={side}
+            className={`guide-handle ${side} ${drag === side ? 'active' : ''}`}
+            style={pos}
+            onPointerDown={down(side)}
+            onPointerMove={move(side)}
+            onPointerUp={up}
+            onPointerCancel={up}
+            onKeyDown={key(side)}
+            aria-label={`${label} margin, ${toInches(margins[side])} inches. Drag or use arrow keys.`}
+            title={`${label} margin: drag to adjust`}
+          >
+            <span className="guide-tip">{label} {toInches(margins[side])}″</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }

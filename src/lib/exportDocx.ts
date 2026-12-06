@@ -2,7 +2,7 @@
 // a right tab stop for dates, Arial. Simple structure that ATS systems read well.
 import { AlignmentType, BorderStyle, Document, Packer, Paragraph, TabStopType, TextRun } from 'docx';
 import type { ResumeDoc } from './resumeModel';
-import { DEFAULT_STYLE, FONT_NAMES, GAP_FACTOR, LINE_FACTOR, MARGIN_PT, type ResumeStyle } from './style';
+import { DEFAULT_STYLE, FONT_NAMES, GAP_FACTOR, LINE_FACTOR, type ResumeStyle } from './style';
 
 const PAGE_W = 12240; // US Letter width in twips
 const pt = (n: number) => Math.round(n * 2); // docx sizes are half-points
@@ -11,9 +11,8 @@ const twips = (points: number) => Math.round(points * 20);
 export async function buildDocx(doc: ResumeDoc, style: ResumeStyle = DEFAULT_STYLE): Promise<Blob> {
   const children: Paragraph[] = [];
   const FONT = FONT_NAMES[style.font].word;
-  const MARGIN = twips(MARGIN_PT[style.margin].x);
-  const MARGIN_Y = twips(MARGIN_PT[style.margin].y);
-  const TEXT_W = PAGE_W - 2 * MARGIN;
+  const M = { top: twips(style.margins.top), bottom: twips(style.margins.bottom), left: twips(style.margins.left), right: twips(style.margins.right) };
+  const TEXT_W = PAGE_W - M.left - M.right;
   const body = style.size;
   const G = GAP_FACTOR[style.spacing];
   const line = Math.round(240 * (LINE_FACTOR[style.spacing] / 1.15)); // Word's single spacing is about 1.15 of the font size
@@ -68,7 +67,7 @@ export async function buildDocx(doc: ResumeDoc, style: ResumeStyle = DEFAULT_STY
     title: `${doc.name} Resume`,
     styles: { default: { document: { run: { font: FONT, size: pt(body) } } } },
     sections: [{
-      properties: { page: { size: { width: PAGE_W, height: 15840 }, margin: { top: MARGIN_Y, bottom: MARGIN_Y, left: MARGIN, right: MARGIN } } },
+      properties: { page: { size: { width: PAGE_W, height: 15840 }, margin: M } },
       children,
     }],
   });

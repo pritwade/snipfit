@@ -2,7 +2,7 @@
 // standard fonts, no images or tables. The editor's preview renders this same file.
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import type { ResumeDoc } from './resumeModel';
-import { DEFAULT_STYLE, GAP_FACTOR, LINE_FACTOR, MARGIN_PT, type ResumeStyle } from './style';
+import { DEFAULT_STYLE, GAP_FACTOR, LINE_FACTOR, type ResumeStyle } from './style';
 
 const PAGE_W = 612; // US Letter, points
 const PAGE_H = 792;
@@ -20,8 +20,9 @@ export async function buildPdf(doc: ResumeDoc, style: ResumeStyle = DEFAULT_STYL
   const regular = await pdf.embedFont(serif ? StandardFonts.TimesRoman : StandardFonts.Helvetica);
   const bold = await pdf.embedFont(serif ? StandardFonts.TimesRomanBold : StandardFonts.HelveticaBold);
 
-  const { x: MX, y: MY } = MARGIN_PT[style.margin];
-  const TEXT_W = PAGE_W - 2 * MX;
+  const { top: MT, bottom: MB, left: ML, right: MR } = style.margins;
+  const TEXT_W = PAGE_W - ML - MR;
+  const centreX = (w: number) => ML + (TEXT_W - w) / 2; // centred within the text area
   const body = style.size;
   const SIZE = { name: Math.round(body * 1.72 * 2) / 2, contact: body - 1, heading: body + 0.5, body };
   const LEAD = body * LINE_FACTOR[style.spacing];
@@ -29,24 +30,24 @@ export async function buildPdf(doc: ResumeDoc, style: ResumeStyle = DEFAULT_STYL
   const safe = makeSanitizer(regular);
 
   let page: PDFPage = pdf.addPage([PAGE_W, PAGE_H]);
-  let y = PAGE_H - MY;
+  let y = PAGE_H - MT;
 
-  const newPage = () => { page = pdf.addPage([PAGE_W, PAGE_H]); y = PAGE_H - MY; };
-  const need = (h: number) => { if (y - h < MY) newPage(); };
+  const newPage = () => { page = pdf.addPage([PAGE_W, PAGE_H]); y = PAGE_H - MT; };
+  const need = (h: number) => { if (y - h < MB) newPage(); };
 
   // Name and contact, centred.
   if (doc.name) {
     const t = safe(doc.name);
     const w = bold.widthOfTextAtSize(t, SIZE.name);
     y -= SIZE.name;
-    page.drawText(t, { x: style.nameAlign === 'center' ? (PAGE_W - w) / 2 : MX, y, size: SIZE.name, font: bold, color: INK });
+    page.drawText(t, { x: style.nameAlign === 'center' ? centreX(w) : ML, y, size: SIZE.name, font: bold, color: INK });
     y -= 6;
   }
   for (const c of doc.contact) {
     for (const line of wrapRuns([{ text: safe(c), bold: false }], TEXT_W, SIZE.contact, regular, bold)) {
       const w = lineWidth(line, SIZE.contact, regular, bold);
       y -= SIZE.contact + 3;
-      drawRuns(page, line, style.nameAlign === 'center' ? (PAGE_W - w) / 2 : MX, y, SIZE.contact, regular, bold, SOFT);
+      drawRuns(page, line, style.nameAlign === 'center' ? centreX(w) : ML, y, SIZE.contact, regular, bold, SOFT);
     }
   }
   y -= 4;
@@ -55,9 +56,9 @@ export async function buildPdf(doc: ResumeDoc, style: ResumeStyle = DEFAULT_STYL
     if (b.kind === 'heading') {
       need(SIZE.heading + 10 * G + LEAD * 2); // keep a heading with at least two lines of its section
       y -= 12 * G + SIZE.heading;
-      page.drawText(safe(b.text.toUpperCase()), { x: MX, y, size: SIZE.heading, font: bold, color: INK });
+      page.drawText(safe(b.text.toUpperCase()), { x: ML, y, size: SIZE.heading, font: bold, color: INK });
       y -= 4;
-      if (style.headingRule) page.drawLine({ start: { x: MX, y }, end: { x: PAGE_W - MX, y }, thickness: 0.75, color: SOFT });
+      if (style.headingRule) page.drawLine({ start: { x: ML, y }, end: { x: PAGE_W - MR, y }, thickness: 0.75, color: SOFT });
       y -= 3;
     } else if (b.kind === 'entry') {
       const right = safe(b.right);
@@ -67,8 +68,8 @@ export async function buildPdf(doc: ResumeDoc, style: ResumeStyle = DEFAULT_STYL
       y -= 5 * G;
       lines.forEach((line, i) => {
         y -= LEAD;
-        drawRuns(page, line, MX, y, SIZE.body, regular, bold, INK);
-        if (i === 0 && right) page.drawText(right, { x: PAGE_W - MX - rw, y, size: SIZE.body, font: regular, color: SOFT });
+        drawRuns(page, line, ML, y, SIZE.body, regular, bold, INK);
+        if (i === 0 && right) page.drawText(right, { x: PAGE_W - MR - rw, y, size: SIZE.body, font: regular, color: SOFT });
       });
     } else {
       const runs: Run[] = b.label ? [{ text: safe(b.label) + ':', bold: true }, { text: safe(b.text), bold: false }] : [{ text: safe(b.text), bold: false }];
@@ -78,8 +79,8 @@ export async function buildPdf(doc: ResumeDoc, style: ResumeStyle = DEFAULT_STYL
       lines.forEach((line, i) => {
         need(LEAD);
         y -= LEAD;
-        if (i === 0 && b.kind === 'bullet') page.drawText('•', { x: MX + 3, y, size: SIZE.body, font: regular, color: INK });
-        drawRuns(page, line, MX + indent, y, SIZE.body, regular, bold, INK);
+        if (i === 0 && b.kind === 'bullet') page.drawText('•', { x: ML + 3, y, size: SIZE.body, font: regular, color: INK });
+        drawRuns(page, line, ML + indent, y, SIZE.body, regular, bold, INK);
       });
     }
   }

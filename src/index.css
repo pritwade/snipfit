@@ -277,3 +277,39 @@ textarea.editor { min-height: 520px; height: calc(100vh - 330px); }
 .p-entry-right:empty::before { content: ''; }
 .p-item:hover .p-entry-right:empty::before, .p-entry-right:empty:focus::before { content: attr(data-placeholder); }
 .p-entry-right:empty { min-width: 4ch; }
+
+/* Four separate margins */
+.paper { padding: var(--pmt) var(--pmr) var(--pmb) var(--pml); }
+
+/* Draggable margin guides */
+.guides { position: absolute; inset: 0; pointer-events: none; }
+.guide { position: absolute; opacity: 0; transition: opacity 0.12s; }
+.guide.h { left: 0; right: 0; border-top: 1px dashed #4a90c4; }
+.guide.v { top: 0; bottom: 0; border-left: 1px dashed #4a90c4; }
+.paper:hover .guide, .guides.dragging .guide { opacity: 0.55; }
+.guide-handle {
+  position: absolute; pointer-events: auto; width: 28px; height: 14px; margin: -7px 0 0 -14px; padding: 0;
+  border: 1px solid #4a90c4; background: #fff; border-radius: 7px; opacity: 0; transition: opacity 0.12s; touch-action: none;
+}
+.guide-handle.top, .guide-handle.bottom { cursor: ns-resize; }
+.guide-handle.left, .guide-handle.right { width: 14px; height: 28px; margin: -14px 0 0 -7px; cursor: ew-resize; }
+.guide-handle.right { margin: -14px -7px 0 0; }
+.guide-handle::after { content: ''; position: absolute; inset: 3px; border-radius: 4px; background: #4a90c4; opacity: 0.35; }
+.paper:hover .guide-handle, .guide-handle:focus-visible, .guide-handle.active { opacity: 1; }
+.guide-handle:hover::after, .guide-handle.active::after { opacity: 0.8; }
+.guide-tip {
+  position: absolute; left: 50%; top: -26px; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+  background: #1f4f74; color: #fff; font: 600 11px Inter, system-ui, sans-serif; padding: 2px 6px; border-radius: 4px; opacity: 0;
+}
+.guide-handle.bottom .guide-tip { top: 18px; }
+.guide-handle.left .guide-tip { left: 22px; top: 50%; transform: translateY(-50%); }
+.guide-handle.right .guide-tip { left: auto; right: 22px; top: 50%; transform: translateY(-50%); }
+.guide-handle:hover .guide-tip, .guide-handle.active .guide-tip, .guide-handle:focus-visible .guide-tip { opacity: 1; }
+
+/* Margin sliders in the Design panel */
+.margin-sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: -2px; }
+.slider-row { display: grid; grid-template-columns: 46px 1fr 38px; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.slider-row input { width: 100%; accent-color: var(--accent); }
+.slider-val { font-variant-numeric: tabular-nums; text-align: right; color: var(--ink); }
+/* Keep guide handles clear of the sticky header when the browser scrolls them into view */
+.guide-handle { scroll-margin-top: 180px; }
