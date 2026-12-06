@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { MatchResult, Term } from './lib/match';
 import { mentions } from './lib/match';
 import { ScoreRing, TailorPanel, TermList, verdict, wordCount } from './components';
+import ResumePreview from './ResumePreview';
 
 interface Props {
   jobTitle: string;
@@ -48,30 +49,6 @@ export default function EditPage(p: Props) {
 
       <main className="edit-grid">
         <section className="editor-pane">
-          <div className="editor-bar">
-            <span className="muted small">{wordCount(p.resume)} words · the score updates as you type</span>
-            {p.canUndo && <button className="link" onClick={p.onUndo}>Undo last add</button>}
-          </div>
-          <textarea
-            className="editor"
-            value={p.resume}
-            onChange={e => p.setResume(e.target.value)}
-            spellCheck
-            aria-label="Your resume"
-          />
-          <div className="save-row">
-            <input
-              value={p.versionName}
-              onChange={e => p.setVersionName(e.target.value)}
-              placeholder={`Name, e.g. ${p.jobTitle}`}
-              aria-label="Version name"
-            />
-            <button className="btn" onClick={p.onSave}>{p.isSavedVersion ? 'Update version' : 'Save as version'}</button>
-            {p.savedNote && <span className="saved-note">{p.savedNote}</span>}
-          </div>
-        </section>
-
-        <aside className="side-pane">
           <div className="card">
             <h3>To add</h3>
             {p.result.missing.length === 0 ? (
@@ -95,29 +72,55 @@ export default function EditPage(p: Props) {
             {p.lastAdded.length > 0 && <p className="added small">Added for this job: {p.lastAdded.join(', ')}</p>}
           </div>
 
-          {(p.result.weakPhrases.length > 0 || p.result.overused.length > 0) && (
-            <div className="card">
-              <h3>Wording to tighten</h3>
+          {(p.result.weakPhrases.length > 0 || p.result.overused.length > 0 || p.result.years.length > 0 || p.result.matched.length > 0) && (
+            <details className="card tips">
+              <summary>More tips: wording, experience asked for, keywords you have</summary>
               {p.result.weakPhrases.length > 0 && (
                 <p className="small">Replace weak phrases with what you achieved: {p.result.weakPhrases.map(w => <span key={w} className="pill warn">{w}</span>)}</p>
               )}
               {p.result.overused.length > 0 && (
                 <p className="small">Repeated a lot: {p.result.overused.map(o => <span key={o.word} className="pill warn">{o.word} ×{o.count}</span>)}</p>
               )}
-            </div>
+              {p.result.years.length > 0 && (
+                <>
+                  <p className="small"><strong>Experience the posting asks for</strong></p>
+                  <ul className="plain small">{p.result.years.map((y, i) => <li key={i}>{y}</li>)}</ul>
+                </>
+              )}
+              <p className="small"><strong>Already in your resume</strong></p>
+              <TermList terms={p.result.matched} kind="matched" />
+            </details>
           )}
 
-          {p.result.years.length > 0 && (
-            <div className="card">
-              <h3>Experience the posting asks for</h3>
-              <ul className="plain small">{p.result.years.map((y, i) => <li key={i}>{y}</li>)}</ul>
-            </div>
-          )}
+          <div className="editor-bar">
+            <span className="muted small">Resume text · {wordCount(p.resume)} words · the score and preview update as you type</span>
+            {p.canUndo && <button className="link" onClick={p.onUndo}>Undo last add</button>}
+          </div>
+          <textarea
+            className="editor"
+            value={p.resume}
+            onChange={e => p.setResume(e.target.value)}
+            spellCheck
+            aria-label="Your resume"
+          />
+          <p className="muted small format-hint">
+            Formatting: first line = your name, next line = contact details. Short lines like "Experience" or "SKILLS" become headings.
+            "Company | Role | Jan 2024 – Present" puts the dates on the right. Lines starting with • or - become bullets.
+          </p>
+          <div className="save-row">
+            <input
+              value={p.versionName}
+              onChange={e => p.setVersionName(e.target.value)}
+              placeholder={`Name, e.g. ${p.jobTitle}`}
+              aria-label="Version name"
+            />
+            <button className="btn" onClick={p.onSave}>{p.isSavedVersion ? 'Update version' : 'Save as version'}</button>
+            {p.savedNote && <span className="saved-note">{p.savedNote}</span>}
+          </div>
+        </section>
 
-          <details className="card matched-box">
-            <summary>{p.result.matched.length} keywords already in your resume</summary>
-            <TermList terms={p.result.matched} kind="matched" />
-          </details>
+        <aside className="preview-pane">
+          <ResumePreview resume={p.resume} jobTitle={p.jobTitle} />
         </aside>
       </main>
     </div>

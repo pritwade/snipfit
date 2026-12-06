@@ -167,3 +167,22 @@ textarea.editor { min-height: calc(100vh - 230px); font-size: 14px; line-height:
 .side-pane { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 92px; max-height: calc(100vh - 110px); overflow-y: auto; padding-right: 2px; }
 .matched-box > summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .btn.ghost { padding: 7px 13px; }
+
+/* Edit page with live preview */
+.edit-page { max-width: 1440px; }
+.edit-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.editor-pane { gap: 12px; }
+textarea.editor { min-height: 520px; height: calc(100vh - 330px); }
+.format-hint { margin: -4px 0 0; }
+.tips > summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.tips[open] > summary { margin-bottom: 8px; }
+.tips p { margin: 8px 0 4px; }
+.preview-pane { position: sticky; top: 92px; max-height: calc(100vh - 104px); overflow-y: auto; }
+.preview { display: flex; flex-direction: column; gap: 10px; }
+.preview-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; position: sticky; top: 0; background: var(--bg); padding-bottom: 6px; z-index: 1; }
+.preview-actions { display: flex; gap: 8px; }
+.preview-pages { transition: opacity 0.15s; }
+.preview-pages.updating { opacity: 0.85; }
+.pages { display: flex; flex-direction: column; gap: 14px; }
+.page-canvas { display: block; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.12), 0 4px 14px rgba(0,0,0,0.06); border-radius: 2px; }
+@media (max-width: 900px) { .preview-pane { position: static; max-height: none; } }
