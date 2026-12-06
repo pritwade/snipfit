@@ -138,3 +138,11 @@ details.cleaner > summary:hover .summary-title { color: var(--accent); }
 details.cleaner > :not(summary) { margin-left: 18px; margin-right: 18px; }
 details.cleaner[open] { padding-bottom: 14px; }
 details.cleaner .inner { margin-top: 10px; }
+
+/* Compact resume card shown after upload */
+.btn.ghost { background: none; color: var(--accent); border: 1px solid var(--accent); }
+.resume-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.resume-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.resume-name { font-weight: 600; font-size: 15px; }
+.added { color: var(--good); font-weight: 500; }
+.editor-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; gap: 8px; }

@@ -18,6 +18,10 @@ export default function App() {
   const [upload, setUpload] = useState<{ state: 'idle' | 'reading' | 'done' | 'error'; msg?: string }>({ state: 'idle' });
   const [versionName, setVersionName] = useState('');
   const [savedNote, setSavedNote] = useState('');
+  // The resume box is open while the resume is empty or the user chose to edit; otherwise a compact card shows.
+  const [editing, setEditing] = useState(false);
+  const [fileName, setFileName] = useState('');
+  const [lastAdded, setLastAdded] = useState<string[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
 
   // Keep the current text in this browser so a refresh doesn't lose it.
@@ -47,6 +51,9 @@ export default function App() {
   const loadSample = () => {
     setJd(SAMPLE_JD);
     setResume(SAMPLE_RESUME);
+    setFileName('Sample resume');
+    setEditing(false);
+    setLastAdded([]);
     setOverrides({});
     setSelected(null);
     setActiveVersion(null);
@@ -58,7 +65,10 @@ export default function App() {
     try {
       const text = await readResumeFile(file);
       setResume(text);
-      setUpload({ state: 'done', msg: `Read ${file.name}. Check the text below; layouts with columns can come out in a different order.` });
+      setFileName(file.name);
+      setEditing(false);
+      setLastAdded([]);
+      setUpload({ state: 'done', msg: `Read ${file.name}. Open the editor to check the text; layouts with columns can come out in a different order.` });
     } catch (e) {
       setUpload({ state: 'error', msg: e instanceof Error ? e.message : 'Could not read that file.' });
     } finally {
@@ -96,6 +106,9 @@ export default function App() {
     setSelected(null);
     setActiveVersion(v.id);
     setVersionName(v.name);
+    setEditing(false);
+    setFileName('');
+    setLastAdded([]);
   };
 
   const deleteVersion = (id: string) => {
@@ -196,9 +209,9 @@ export default function App() {
 
           <div className="field">
             <div className="label-row">
-              <label htmlFor="resume">2. Paste or upload your resume</label>
-              <button className="btn small" onClick={() => fileInput.current?.click()} disabled={upload.state === 'reading'}>
-                {upload.state === 'reading' ? 'Reading…' : 'Upload PDF or Word'}
+              <label htmlFor="resume">2. {resume.trim() ? 'Your resume' : 'Upload or paste your resume'}</label>
+              <button className={`btn small ${resume.trim() ? 'ghost' : ''}`} onClick={() => fileInput.current?.click()} disabled={upload.state === 'reading'}>
+                {upload.state === 'reading' ? 'Reading…' : resume.trim() ? 'Replace file' : 'Upload PDF or Word'}
               </button>
               <input
                 ref={fileInput}
@@ -208,14 +221,39 @@ export default function App() {
                 onChange={e => onFile(e.target.files?.[0])}
               />
             </div>
-            {upload.msg && <p className={`note ${upload.state === 'error' ? 'error' : ''}`}>{upload.msg}</p>}
-            <textarea
-              id="resume"
-              className="resume"
-              value={resume}
-              onChange={e => setResume(e.target.value)}
-              placeholder="Paste your resume text, or upload the file. The score updates as you edit."
-            />
+            {upload.state === 'error' && <p className="note error">{upload.msg}</p>}
+
+            {resume.trim() && !editing ? (
+              <div className="card resume-card">
+                <div className="resume-info">
+                  <span className="resume-name">{resumeTitle(resume)}</span>
+                  <span className="muted small">
+                    {fileName ? `${fileName} · ` : ''}{wordCount(resume)} words
+                  </span>
+                  {lastAdded.length > 0 && (
+                    <span className="added small">Added for this job: {lastAdded.join(', ')}</span>
+                  )}
+                </div>
+                <button className="btn" onClick={() => setEditing(true)}>Edit your resume for this job</button>
+              </div>
+            ) : (
+              <>
+                <textarea
+                  id="resume"
+                  className="resume"
+                  value={resume}
+                  onChange={e => { setResume(e.target.value); if (!editing) setEditing(true); }}
+                  placeholder="Upload your resume file, or paste the text here. The score updates as you edit."
+                  autoFocus={editing}
+                />
+                {resume.trim() && (
+                  <div className="editor-actions">
+                    <span className="muted small">Changes update the score as you type.</span>
+                    <button className="btn" onClick={() => setEditing(false)}>Done editing</button>
+                  </div>
+                )}
+              </>
+            )}
           </div>
 
           {result && (
@@ -263,7 +301,11 @@ export default function App() {
                       <TailorPanel
                         term={selectedTerm}
                         context={mentions(keptLines, selectedTerm)}
-                        onAdd={() => { setResume(r => addToSkills(r, selectedTerm.name, selectedTerm.group)); setSelected(null); }}
+                        onAdd={() => {
+                          setResume(r => addToSkills(r, selectedTerm.name, selectedTerm.group));
+                          setLastAdded(a => [...a.filter(x => x !== selectedTerm.name), selectedTerm.name]);
+                          setSelected(null);
+                        }}
                         onClose={() => setSelected(null)}
                       />
                     )}
@@ -327,6 +369,15 @@ function TailorPanel({ term, context, onAdd, onClose }: { term: Term; context: s
       </div>
     </div>
   );
+}
+
+function resumeTitle(resume: string): string {
+  const first = resume.split('\n').map(l => l.trim()).find(Boolean) ?? 'Resume';
+  return first.length > 50 ? first.slice(0, 47) + '…' : first;
+}
+
+function wordCount(text: string): number {
+  return text.split(/\s+/).filter(Boolean).length;
 }
 
 function sectionKey(s: Section): string {
