@@ -105,7 +105,6 @@ export default function EditPage(p: Props) {
                 onUndo={p.onUndo}
                 justDone={p.autoDone}
                 onDismiss={p.onDismissAuto}
-                jobTitle={p.jobTitle}
                 highlighted={p.highlights.length}
                 onClearHighlights={p.onClearHighlights}
               />

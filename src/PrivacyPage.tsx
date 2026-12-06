@@ -17,7 +17,6 @@ export default function PrivacyPage({ onDeleteAll }: { onDeleteAll: () => void }
         <ul>
           <li><strong>Uploading a resume</strong> reads the file inside your browser. The file is not sent to Snipfit or anyone else.</li>
           <li><strong>Matching</strong> runs on your device. There is no AI service or server checking your resume.</li>
-          <li><strong>AI rewrite</strong> uses the AI built into Google Chrome, which runs on your computer. Chrome downloads the model once; your resume is not sent to Google or to us.</li>
           <li><strong>Downloads</strong> (PDF, Word, backups) are created on your device and saved straight to it.</li>
         </ul>
       </section>
