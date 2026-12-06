@@ -162,13 +162,14 @@ export default function App() {
           </div>
 
           {jd.trim() && (
-            <div className="card">
-              <h3>What we kept from the posting</h3>
-              <p className="muted">
-                {removedCount
-                  ? `Removed ${removedCount} part${removedCount > 1 ? 's' : ''} that aren't about the job. Click any part to switch it back on or off.`
-                  : 'Everything looks like part of the job.'}
-              </p>
+            <details className="card cleaner">
+              <summary>
+                <span className="summary-title">What we kept from the posting</span>
+                <span className="muted">
+                  {removedCount ? `Removed ${removedCount} part${removedCount > 1 ? 's' : ''} that aren't about the job` : 'Nothing removed'}
+                </span>
+              </summary>
+              <p className="muted">Click any part to switch it back on or off.</p>
               <ul className="sections">
                 {cleaned.sections.map(s => (
                   <li key={s.id}>
@@ -181,7 +182,7 @@ export default function App() {
                 ))}
               </ul>
               {cleaned.removedLines.length > 0 && (
-                <details>
+                <details className="inner">
                   <summary>{cleaned.removedLines.length} single lines removed</summary>
                   <ul className="lines">
                     {cleaned.removedLines.map((l, i) => (
@@ -190,7 +191,7 @@ export default function App() {
                   </ul>
                 </details>
               )}
-            </div>
+            </details>
           )}
 
           <div className="field">
