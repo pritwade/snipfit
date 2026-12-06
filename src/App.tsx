@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cleanJD, type Section } from './lib/cleanJD';
 import { match, mentions, type Term } from './lib/match';
+import { ScoreRing, TailorPanel, TermList, resumeTitle, verdict, wordCount } from './components';
+import EditPage from './EditPage';
 import { SAMPLE_JD, SAMPLE_RESUME } from './lib/samples';
 import { readResumeFile } from './lib/importResume';
-import { addToSkills, guessJobTitle, whereItFits } from './lib/tailor';
+import { addToSkills, guessJobTitle } from './lib/tailor';
 import { loadDraft, loadVersions, newId, saveDraft, saveVersions, type Version } from './lib/storage';
 
 export default function App() {
@@ -22,7 +24,18 @@ export default function App() {
   const [editing, setEditing] = useState(false);
   const [fileName, setFileName] = useState('');
   const [lastAdded, setLastAdded] = useState<string[]>([]);
+  const [undoStack, setUndoStack] = useState<{ resume: string; added: string[] }[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  // Two pages: results (#/) and the editor (#/edit). The hash keeps the browser Back button working.
+  const [route, setRoute] = useState(readRoute);
+  useEffect(() => {
+    const onHash = () => setRoute(readRoute());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  const goEdit = () => { window.location.hash = '#/edit'; };
+  const goHome = () => { window.location.hash = '#/'; };
 
   // Keep the current text in this browser so a refresh doesn't lose it.
   useEffect(() => {
@@ -54,6 +67,7 @@ export default function App() {
     setFileName('Sample resume');
     setEditing(false);
     setLastAdded([]);
+    setUndoStack([]);
     setOverrides({});
     setSelected(null);
     setActiveVersion(null);
@@ -68,6 +82,7 @@ export default function App() {
       setFileName(file.name);
       setEditing(false);
       setLastAdded([]);
+      setUndoStack([]);
       setUpload({ state: 'done', msg: `Read ${file.name}. Open the editor to check the text; layouts with columns can come out in a different order.` });
     } catch (e) {
       setUpload({ state: 'error', msg: e instanceof Error ? e.message : 'Could not read that file.' });
@@ -109,6 +124,7 @@ export default function App() {
     setEditing(false);
     setFileName('');
     setLastAdded([]);
+    setUndoStack([]);
   };
 
   const deleteVersion = (id: string) => {
@@ -125,8 +141,44 @@ export default function App() {
     setVersionName('');
   };
 
+  const addTerm = (term: Term) => {
+    setUndoStack(s => [...s, { resume, added: lastAdded }].slice(-20));
+    setResume(addToSkills(resume, term.name, term.group));
+    setLastAdded(a => [...a.filter(x => x !== term.name), term.name]);
+  };
+
+  const undo = () => {
+    const last = undoStack.at(-1);
+    if (!last) return;
+    setResume(last.resume);
+    setLastAdded(last.added);
+    setUndoStack(s => s.slice(0, -1));
+  };
+
   const removedCount = cleaned.sections.filter(s => !s.keep).length + cleaned.removedLines.length;
   const selectedTerm = result?.missing.find(t => t.name === selected) ?? null;
+
+  if (route === 'edit' && result) {
+    return (
+      <EditPage
+        jobTitle={versionName || guessJobTitle(jd)}
+        resume={resume}
+        setResume={setResume}
+        result={result}
+        keptLines={keptLines}
+        lastAdded={lastAdded}
+        onAddTerm={addTerm}
+        canUndo={undoStack.length > 0}
+        onUndo={undo}
+        onBack={goHome}
+        versionName={versionName}
+        setVersionName={setVersionName}
+        onSave={saveVersion}
+        savedNote={savedNote}
+        isSavedVersion={!!activeVersion}
+      />
+    );
+  }
 
   return (
     <div className="page">
@@ -234,7 +286,14 @@ export default function App() {
                     <span className="added small">Added for this job: {lastAdded.join(', ')}</span>
                   )}
                 </div>
-                <button className="btn" onClick={() => setEditing(true)}>Edit your resume for this job</button>
+                <button
+                  className="btn"
+                  onClick={goEdit}
+                  disabled={!result}
+                  title={result ? '' : 'Paste a job posting first'}
+                >
+                  Edit your resume for this job
+                </button>
               </div>
             ) : (
               <>
@@ -301,11 +360,7 @@ export default function App() {
                       <TailorPanel
                         term={selectedTerm}
                         context={mentions(keptLines, selectedTerm)}
-                        onAdd={() => {
-                          setResume(r => addToSkills(r, selectedTerm.name, selectedTerm.group));
-                          setLastAdded(a => [...a.filter(x => x !== selectedTerm.name), selectedTerm.name]);
-                          setSelected(null);
-                        }}
+                        onAdd={() => { addTerm(selectedTerm); setSelected(null); }}
                         onClose={() => setSelected(null)}
                       />
                     )}
@@ -346,100 +401,11 @@ export default function App() {
   );
 }
 
-function TailorPanel({ term, context, onAdd, onClose }: { term: Term; context: string[]; onAdd: () => void; onClose: () => void }) {
-  const fit = whereItFits(term);
-  return (
-    <div className="tailor">
-      <div className="tailor-head">
-        <strong>{term.name}</strong>
-        {term.inRequirements && <span className="req">In the requirements</span>}
-        <button className="icon" onClick={onClose} aria-label="Close">×</button>
-      </div>
-      {context.length > 0 && (
-        <div className="context">
-          <span className="label">The posting says</span>
-          {context.map((c, i) => <p key={i}>“{c}”</p>)}
-        </div>
-      )}
-      <p><span className="label">Where it fits</span> {fit.place}</p>
-      <p className="muted">{fit.tip}</p>
-      <div className="tailor-actions">
-        {fit.canAddToSkills && <button className="btn" onClick={onAdd}>I have this: add to Skills</button>}
-        <span className="muted small">Only add skills you really have. Interviewers will ask.</span>
-      </div>
-    </div>
-  );
-}
-
-function resumeTitle(resume: string): string {
-  const first = resume.split('\n').map(l => l.trim()).find(Boolean) ?? 'Resume';
-  return first.length > 50 ? first.slice(0, 47) + '…' : first;
-}
-
-function wordCount(text: string): number {
-  return text.split(/\s+/).filter(Boolean).length;
+function readRoute(): 'home' | 'edit' {
+  return window.location.hash.startsWith('#/edit') ? 'edit' : 'home';
 }
 
 function sectionKey(s: Section): string {
   return `${s.heading.toLowerCase()}|${s.lines[0] ?? ''}`;
 }
 
-function verdict(score: number): string {
-  if (score >= 80) return 'Strong match';
-  if (score >= 60) return 'Good match, a few gaps';
-  if (score >= 40) return 'Partial match';
-  return 'Weak match';
-}
-
-const GROUP_ORDER = ['Tools & tech', 'Methods', 'Business', 'Certifications', 'Soft skills', 'Keyword'];
-
-function TermList({ terms, kind, selected, onSelect }: {
-  terms: Term[];
-  kind: 'missing' | 'matched';
-  selected?: string | null;
-  onSelect?: (name: string) => void;
-}) {
-  const groups = GROUP_ORDER.map(g => ({ g, items: terms.filter(t => t.group === g) })).filter(x => x.items.length);
-  return (
-    <div className="groups">
-      {groups.map(({ g, items }) => (
-        <div key={g} className="group">
-          <span className="group-name">{g === 'Keyword' ? 'Other keywords' : g}</span>
-          <div>
-            {items.map(t =>
-              onSelect ? (
-                <button
-                  key={t.name}
-                  className={`pill ${kind} clickable ${selected === t.name ? 'selected' : ''}`}
-                  onClick={() => onSelect(t.name)}
-                  title={`In posting ${t.jdCount}×`}
-                >
-                  {t.inRequirements && <span className="star">★</span>}
-                  {t.name}
-                </button>
-              ) : (
-                <span key={t.name} className={`pill ${kind}`} title={`In posting ${t.jdCount}× · in resume ${t.resumeCount}×`}>
-                  {t.inRequirements && <span className="star">★</span>}
-                  {t.name}
-                </span>
-              ),
-            )}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function ScoreRing({ score }: { score: number }) {
-  const r = 42, c = 2 * Math.PI * r;
-  const color = score >= 70 ? 'var(--good)' : score >= 45 ? 'var(--warn)' : 'var(--bad)';
-  return (
-    <svg width="110" height="110" viewBox="0 0 110 110" role="img" aria-label={`Match score ${score} percent`}>
-      <circle cx="55" cy="55" r={r} fill="none" stroke="var(--line)" strokeWidth="10" />
-      <circle cx="55" cy="55" r={r} fill="none" stroke={color} strokeWidth="10" strokeLinecap="round"
-        strokeDasharray={`${(score / 100) * c} ${c}`} transform="rotate(-90 55 55)" />
-      <text x="55" y="62" textAnchor="middle" fontSize="24" fontWeight="700" fill="var(--ink)">{score}%</text>
-    </svg>
-  );
-}

@@ -146,3 +146,24 @@ details.cleaner .inner { margin-top: 10px; }
 .resume-name { font-weight: 600; font-size: 15px; }
 .added { color: var(--good); font-weight: 500; }
 .editor-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; gap: 8px; }
+
+/* Edit page */
+.edit-page { max-width: 1280px; }
+.edit-top {
+  position: sticky; top: 0; z-index: 5; background: var(--bg);
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px;
+  padding: 10px 0 12px; border-bottom: 1px solid var(--line); margin-bottom: 16px;
+}
+.back { font-size: 14px; text-decoration: none; }
+.back:hover { text-decoration: underline; }
+.edit-title { display: flex; flex-direction: column; min-width: 0; }
+.edit-title strong { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.edit-score { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.edit-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .edit-grid { grid-template-columns: 1fr; } }
+.editor-pane { display: flex; flex-direction: column; gap: 8px; }
+.editor-bar { display: flex; justify-content: space-between; align-items: center; }
+textarea.editor { min-height: calc(100vh - 230px); font-size: 14px; line-height: 1.6; padding: 16px 18px; }
+.side-pane { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 92px; max-height: calc(100vh - 110px); overflow-y: auto; padding-right: 2px; }
+.matched-box > summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.btn.ghost { padding: 7px 13px; }
