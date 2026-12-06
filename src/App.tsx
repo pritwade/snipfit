@@ -232,6 +232,13 @@ export default function App() {
     setLastAdded(a => [...a.filter(x => x !== term.name), term.name]);
   };
 
+  const scoreOf = useCallback((r: string) => match(cleaned, r).score, [cleaned]);
+  const autoTailor = (next: string, added: string[]) => {
+    setUndoStack(s => [...s, { resume, added: lastAdded }].slice(-20));
+    setResume(next);
+    if (added.length) setLastAdded(a => [...a.filter(x => !added.includes(x)), ...added]);
+  };
+
   const undo = () => {
     const last = undoStack.at(-1);
     if (!last) return;
@@ -266,6 +273,8 @@ export default function App() {
           isSaved={!!active}
           startScore={baseline}
           onShare={() => setShareOpen(true)}
+          scoreOf={scoreOf}
+          onAutoTailor={autoTailor}
         />
         {dialog}
         {share}

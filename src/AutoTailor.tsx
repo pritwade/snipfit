@@ -1,0 +1,128 @@
+import { useMemo, useState } from 'react';
+import type { MatchResult } from './lib/match';
+import { planTailor, type Change, type Level } from './lib/autoTailor';
+
+interface Props {
+  resume: string;
+  result: MatchResult;
+  posting: string;
+  scoreOf: (resume: string) => number;
+  onApply: (resume: string, added: string[]) => void;
+  canUndo: boolean;
+  onUndo: () => void;
+}
+
+const LEVEL_NOTE: Record<Level, string> = {
+  light: 'Adds the skills you tick and writes tool names the way the posting does. Nothing else moves.',
+  strong: 'Light, plus moves your most relevant bullets and skills to the top so they are read first.',
+};
+
+// One card that tailors the resume in one go. Every change is listed and can be unticked first.
+export default function AutoTailor({ resume, result, posting, scoreOf, onApply, canUndo, onUndo }: Props) {
+  const [level, setLevel] = useState<Level>('light');
+  const [ticked, setTicked] = useState<Set<string>>(new Set()); // skills the user says they have
+  const [unticked, setUnticked] = useState<Set<string>>(new Set()); // suggested changes the user turned off
+  const [done, setDone] = useState('');
+
+  const plan = useMemo(() => planTailor(resume, result, posting, level), [resume, result, posting, level]);
+  const isOn = (c: Change) => (c.kind === 'add' ? ticked.has(c.id) : !unticked.has(c.id));
+  const on = new Set(plan.changes.filter(isOn).map(c => c.id));
+  const onKey = [...on].join('|');
+  const preview = useMemo(() => (onKey ? plan.apply(resume, new Set(onKey.split('|'))) : resume), [plan, resume, onKey]);
+  const after = useMemo(() => (preview === resume ? result.score : scoreOf(preview)), [preview, resume, result.score, scoreOf]);
+
+  const flip = (c: Change) => {
+    const [set, setSet] = c.kind === 'add' ? [ticked, setTicked] : [unticked, setUnticked];
+    const next = new Set(set);
+    if (next.has(c.id)) next.delete(c.id); else next.add(c.id);
+    setSet(next);
+  };
+
+  const adds = plan.changes.filter(c => c.kind === 'add');
+  const others = plan.changes.filter(c => c.kind !== 'add');
+  const changed = preview !== resume;
+
+  const apply = () => {
+    const added = adds.filter(isOn).map(c => c.term!);
+    onApply(preview, added);
+    setDone(`Applied ${on.size} change${on.size === 1 ? '' : 's'}.`);
+    setTicked(new Set());
+    setUnticked(new Set());
+  };
+
+  return (
+    <div className="card auto-tailor">
+      <div className="at-head">
+        <h3>Auto-tailor</h3>
+        <div className="seg" role="radiogroup" aria-label="How much to change">
+          {(['light', 'strong'] as Level[]).map(l => (
+            <button key={l} role="radio" aria-checked={level === l} className={level === l ? 'on' : ''} onClick={() => { setLevel(l); setDone(''); }}>
+              {l === 'light' ? 'Light' : 'Strong'}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="muted small">{LEVEL_NOTE[level]} It never writes new sentences.</p>
+
+      {plan.changes.length === 0 ? (
+        <p className="small">
+          {done || 'Nothing to change automatically for this job.'}
+          {done && canUndo && <> <button className="link small" onClick={() => { onUndo(); setDone(''); }}>Undo</button></>}
+        </p>
+      ) : (
+        <>
+          {adds.length > 0 && (
+            <div className="at-group">
+              <span className="label">Skills from the posting: tick the ones you have</span>
+              <div>
+                {adds.map(c => (
+                  <button key={c.id} className={`pill clickable at-skill ${ticked.has(c.id) ? 'ticked' : 'missing'}`} aria-pressed={ticked.has(c.id)} onClick={() => flip(c)} title={c.detail}>
+                    {ticked.has(c.id) ? '✓ ' : '+ '}{c.label}{c.detail ? ' ★' : ''}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {others.length > 0 && (
+            <div className="at-group">
+              <span className="label">Changes</span>
+              <ul className="at-list">
+                {others.map(c => (
+                  <li key={c.id}>
+                    <label>
+                      <input type="checkbox" checked={isOn(c)} onChange={() => flip(c)} />
+                      <span>
+                        {c.label}
+                        {c.detail && <span className="muted small at-detail">{c.detail}</span>}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="at-foot">
+            <button className="btn" disabled={!changed} onClick={apply}>
+              {changed ? `Apply ${on.size} change${on.size === 1 ? '' : 's'}` : 'Tick something to apply'}
+            </button>
+            {changed && (
+              <span className="small">
+                {after === result.score
+                  ? <>Score stays {after}%. The order helps the person reading, not the score.</>
+                  : <>Score {result.score}% → <strong className={after > result.score ? 'up' : ''}>{after}%</strong></>}
+              </span>
+            )}
+          </div>
+          {done && (
+            <p className="added small">
+              {done}{canUndo && <> <button className="link small" onClick={() => { onUndo(); setDone(''); }}>Undo</button></>}
+            </p>
+          )}
+          <p className="muted small">Only tick skills you really have. Interviewers will ask about them.</p>
+        </>
+      )}
+    </div>
+  );
+}

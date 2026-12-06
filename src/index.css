@@ -541,3 +541,20 @@ a.logo:hover { opacity: 0.8; }
 .top-right { display: flex; align-items: center; gap: 16px; }
 .start-over { color: var(--muted); }
 .start-over:hover { color: var(--bad); }
+
+/* Auto-tailor */
+.auto-tailor { border-left: 3px solid var(--accent); }
+.at-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.at-head h3 { margin: 0; }
+.at-group { margin-top: 12px; }
+.at-group .label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted); margin-bottom: 6px; }
+.pill.at-skill { border: 1px solid transparent; cursor: pointer; font: inherit; font-size: 13px; }
+.pill.at-skill.ticked { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); font-weight: 600; }
+.at-list { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.at-list li { padding: 6px 0; border-top: 1px solid var(--line); }
+.at-list li:first-child { border-top: none; }
+.at-list label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.at-list input { margin-top: 3px; }
+.at-detail { display: block; margin-top: 2px; }
+.at-foot { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+.at-foot .up { color: var(--good); }

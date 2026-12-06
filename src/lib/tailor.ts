@@ -1,7 +1,7 @@
 // Helpers for tailoring a resume to a posting.
 import type { Term } from './match';
 
-const SKILLS_HEADING = /^\s*(technical\s+|core\s+|key\s+)?(skills|competencies|tools|technologies|tech stack)\b\s*[:|-]?\s*(.*)$/i;
+export const SKILLS_HEADING = /^\s*(technical\s+|core\s+|key\s+)?(skills|competencies|tools|technologies|tech stack)\b\s*[:|-]?\s*(.*)$/i;
 
 // Which category line a term belongs on, when the Skills section is split into "Category: items" lines.
 const CATEGORY_HINTS: Record<string, RegExp> = {

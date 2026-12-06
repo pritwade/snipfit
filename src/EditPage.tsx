@@ -9,6 +9,7 @@ import ResumePreview, { DownloadButtons } from './ResumePreview';
 import PageEditor from './PageEditor';
 import StylePanel from './StylePanel';
 import LinksCard from './LinksCard';
+import AutoTailor from './AutoTailor';
 
 interface Props {
   jobTitle: string;
@@ -26,6 +27,8 @@ interface Props {
   isSaved: boolean;
   startScore: number | null;
   onShare: () => void;
+  scoreOf: (resume: string) => number;
+  onAutoTailor: (resume: string, added: string[]) => void;
 }
 
 type DocTab = 'page' | 'text' | 'pdf';
@@ -87,8 +90,17 @@ export default function EditPage(p: Props) {
 
           {side === 'tailor' && (
             <>
+              <AutoTailor
+                resume={p.resume}
+                result={p.result}
+                posting={p.keptLines.join('\n')}
+                scoreOf={p.scoreOf}
+                onApply={p.onAutoTailor}
+                canUndo={p.canUndo}
+                onUndo={p.onUndo}
+              />
               <div className="card">
-                <h3>Keywords to add</h3>
+                <h3>Keywords to add one by one</h3>
                 {p.result.missing.length === 0 ? (
                   <p className="muted">Every keyword from the posting is in your resume.</p>
                 ) : (
