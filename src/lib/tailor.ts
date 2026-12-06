@@ -115,3 +115,34 @@ export function guessJobTitle(jd: string): string {
   const pick = role ?? usable[0] ?? lines[0];
   return pick ? pick.replace(/\s[-–]\s.*$/, '').trim().slice(0, 60) : 'Untitled job';
 }
+
+// The company name, from the lines a job site puts at the top ("Uline · Pleasant Prairie, WI"),
+// an "About Uline" heading, or the first sentence ("Northwind Financial is one of ...").
+export function guessCompany(jd: string): string {
+  const lines = jd.split('\n').map(l => l.trim()).filter(Boolean);
+  const clean = (s: string) => s.replace(/[.,:;]+$/, '').trim();
+  const isLocation = (s: string) => /\b(remote|hybrid|on-?site|[A-Z]{2}\b|ontario|canada|usa|united states)\b/i.test(s) && s.includes(',');
+  const looksLikeName = (s: string) =>
+    s.length >= 2 && s.length <= 50 && /^[A-Z0-9&]/.test(s) && s.split(/\s+/).length <= 5 &&
+    !ROLE_WORDS.test(s) && !NOT_A_TITLE.test(s) && !/^(about|the|our|we|job|position|responsibilities|requirements)\b/i.test(s);
+
+  // "Company · City, ST" or "Company | City" near the top.
+  for (const l of lines.slice(0, 12)) {
+    const parts = l.split(/\s+[·•|]\s+/);
+    if (parts.length >= 2) {
+      const first = clean(parts[0]);
+      if (looksLikeName(first) && !isLocation(first)) return first;
+    }
+  }
+  // "About Uline" / "About Northwind Financial".
+  for (const l of lines) {
+    const m = l.match(/^about\s+(.{2,50}?):?$/i);
+    if (m && !/^(us|the (job|role|team|company|position)|you|this role)$/i.test(m[1]) && looksLikeName(m[1])) return clean(m[1]);
+  }
+  // "Northwind Financial is one of ..." / "At Northwind, we ..." / "Join Northwind ...".
+  for (const l of lines.slice(0, 30)) {
+    const m = l.match(/^(?:at\s+|join\s+)?((?:[A-Z][\w&'.-]*\s?){1,4}?)(?:\s+is\s+(?:a|an|one|the|Canada|North)|,\s+we\b|\s+helps?\b)/);
+    if (m && looksLikeName(clean(m[1]))) return clean(m[1]);
+  }
+  return '';
+}

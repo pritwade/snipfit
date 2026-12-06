@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { MatchResult, Term } from './lib/match';
 import { mentions } from './lib/match';
 import { loadStyle, saveStyle, type ResumeStyle } from './lib/style';
+import { listLinks } from './lib/links';
 import { RequirementsCard, ScoreRing, TailorPanel, TermList, verdict, wordCount } from './components';
 import type { Checklist } from './lib/requirements';
 import ResumePreview, { DownloadButtons } from './ResumePreview';
@@ -21,22 +22,22 @@ interface Props {
   canUndo: boolean;
   onUndo: () => void;
   onBack: () => void;
-  versionName: string;
-  setVersionName: (n: string) => void;
   onSave: () => void;
-  savedNote: string;
-  isSavedVersion: boolean;
+  isSaved: boolean;
 }
 
-type Tab = 'page' | 'text' | 'pdf';
+type DocTab = 'page' | 'text' | 'pdf';
+type SideTab = 'tailor' | 'design' | 'links';
 
-// The editing page: what to fix on the left, the resume on the right (edit on the page, as text, or check the PDF).
+// The editing page: tools on the left (Tailor, Design, Links), the resume on the right.
 export default function EditPage(p: Props) {
   const [selected, setSelected] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>('page');
+  const [tab, setTab] = useState<DocTab>('page');
+  const [side, setSide] = useState<SideTab>('tailor');
   const [style, setStyleState] = useState<ResumeStyle>(loadStyle);
   const setStyle = (s: ResumeStyle) => { setStyleState(s); saveStyle(s); };
   const selectedTerm = p.result.missing.find(t => t.name === selected) ?? null;
+  const linkProblems = useMemo(() => listLinks(p.resume).filter(l => l.warnings.length).length, [p.resume]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -47,89 +48,91 @@ export default function EditPage(p: Props) {
   return (
     <div className="page edit-page">
       <header className="edit-top">
-        <button className="link back" onClick={p.onBack}>← Back to results</button>
+        <button className="link back" onClick={p.onBack}>← Back</button>
         <div className="edit-title">
           <span className="muted small">Tailoring your resume for</span>
-          <strong>{p.jobTitle}</strong>
+          <strong>{p.jobTitle || 'this job'}</strong>
         </div>
         <div className="edit-score">
-          <ScoreRing score={p.result.score} size={56} />
+          <ScoreRing score={p.result.score} size={52} />
           <span className="small">{verdict(p.result.score)}</span>
         </div>
+        <button className={`btn ${p.isSaved ? 'ghost' : ''}`} onClick={p.onSave}>{p.isSaved ? 'Saved · Update' : 'Save application'}</button>
       </header>
 
       <main className="edit-grid">
         <section className="side-col">
-          <div className="card">
-            <h3>To add</h3>
-            {p.result.missing.length === 0 ? (
-              <p className="muted">Every keyword from the posting is in your resume.</p>
-            ) : (
-              <>
-                <p className="muted">
-                  {p.result.missing.length} missing{required ? `, ${required} from the requirements (★)` : ''}. Click one to see where it fits.
-                </p>
-                <TermList terms={p.result.missing} kind="missing" selected={selected} onSelect={n => setSelected(selected === n ? null : n)} />
-                {selectedTerm && (
-                  <TailorPanel
-                    term={selectedTerm}
-                    context={mentions(p.keptLines, selectedTerm)}
-                    onAdd={() => { p.onAddTerm(selectedTerm); setSelected(null); }}
-                    onClose={() => setSelected(null)}
-                  />
+          <div className="side-tabs" role="tablist" aria-label="Tools">
+            <button role="tab" aria-selected={side === 'tailor'} className={side === 'tailor' ? 'on' : ''} onClick={() => setSide('tailor')}>
+              Tailor {p.result.missing.length > 0 && <span className="count">{p.result.missing.length}</span>}
+            </button>
+            <button role="tab" aria-selected={side === 'design'} className={side === 'design' ? 'on' : ''} onClick={() => setSide('design')}>Design</button>
+            <button role="tab" aria-selected={side === 'links'} className={side === 'links' ? 'on' : ''} onClick={() => setSide('links')}>
+              Links {linkProblems > 0 && <span className="count warn">{linkProblems}</span>}
+            </button>
+          </div>
+
+          {side === 'tailor' && (
+            <>
+              <div className="card">
+                <h3>Keywords to add</h3>
+                {p.result.missing.length === 0 ? (
+                  <p className="muted">Every keyword from the posting is in your resume.</p>
+                ) : (
+                  <>
+                    <p className="muted small">
+                      {p.result.missing.length} missing{required ? `, ${required} from the requirements (★)` : ''}. Click one to see where it fits.
+                    </p>
+                    <TermList terms={p.result.missing} kind="missing" selected={selected} onSelect={n => setSelected(selected === n ? null : n)} />
+                    {selectedTerm && (
+                      <TailorPanel
+                        term={selectedTerm}
+                        context={mentions(p.keptLines, selectedTerm)}
+                        onAdd={() => { p.onAddTerm(selectedTerm); setSelected(null); }}
+                        onClose={() => setSelected(null)}
+                      />
+                    )}
+                  </>
                 )}
-              </>
-            )}
-            {p.lastAdded.length > 0 && (
-              <p className="added small">
-                Added for this job: {p.lastAdded.join(', ')}
-                {p.canUndo && <> · <button className="link small" onClick={p.onUndo}>Undo</button></>}
-              </p>
-            )}
-          </div>
+                {p.lastAdded.length > 0 && (
+                  <p className="added small">
+                    Added for this job: {p.lastAdded.join(', ')}
+                    {p.canUndo && <> · <button className="link small" onClick={p.onUndo}>Undo</button></>}
+                  </p>
+                )}
+              </div>
 
-          {p.checklist && (
-            <RequirementsCard
-              checklist={p.checklist}
-              collapsible
-              onPick={name => { if (p.result.missing.some(m => m.name === name)) setSelected(name); }}
-            />
+              {p.checklist && (
+                <RequirementsCard
+                  checklist={p.checklist}
+                  collapsible
+                  onPick={name => { if (p.result.missing.some(m => m.name === name)) setSelected(name); }}
+                />
+              )}
+
+              {(p.result.weakPhrases.length > 0 || p.result.overused.length > 0 || p.result.years.length > 0) && (
+                <details className="card tips">
+                  <summary>Wording tips and experience asked for</summary>
+                  {p.result.weakPhrases.length > 0 && (
+                    <p className="small">Replace weak phrases with what you achieved: {p.result.weakPhrases.map(w => <span key={w} className="pill warn">{w}</span>)}</p>
+                  )}
+                  {p.result.overused.length > 0 && (
+                    <p className="small">Repeated a lot: {p.result.overused.map(o => <span key={o.word} className="pill warn">{o.word} ×{o.count}</span>)}</p>
+                  )}
+                  {p.result.years.length > 0 && (
+                    <>
+                      <p className="small"><strong>Experience the posting asks for</strong></p>
+                      <ul className="plain small">{p.result.years.map((y, i) => <li key={i}>{y}</li>)}</ul>
+                    </>
+                  )}
+                </details>
+              )}
+            </>
           )}
 
-          <LinksCard resume={p.resume} onChange={p.setResume} collapsible />
+          {side === 'design' && <StylePanel style={style} onChange={setStyle} resume={p.resume} />}
 
-          <StylePanel style={style} onChange={setStyle} resume={p.resume} />
-
-          {(p.result.weakPhrases.length > 0 || p.result.overused.length > 0 || p.result.years.length > 0 || p.result.matched.length > 0) && (
-            <details className="card tips">
-              <summary>More tips: wording, experience asked for, keywords you have</summary>
-              {p.result.weakPhrases.length > 0 && (
-                <p className="small">Replace weak phrases with what you achieved: {p.result.weakPhrases.map(w => <span key={w} className="pill warn">{w}</span>)}</p>
-              )}
-              {p.result.overused.length > 0 && (
-                <p className="small">Repeated a lot: {p.result.overused.map(o => <span key={o.word} className="pill warn">{o.word} ×{o.count}</span>)}</p>
-              )}
-              {p.result.years.length > 0 && (
-                <>
-                  <p className="small"><strong>Experience the posting asks for</strong></p>
-                  <ul className="plain small">{p.result.years.map((y, i) => <li key={i}>{y}</li>)}</ul>
-                </>
-              )}
-              <p className="small"><strong>Already in your resume</strong></p>
-              <TermList terms={p.result.matched} kind="matched" />
-            </details>
-          )}
-
-          <div className="save-row">
-            <input
-              value={p.versionName}
-              onChange={e => p.setVersionName(e.target.value)}
-              placeholder={`Name, e.g. ${p.jobTitle}`}
-              aria-label="Version name"
-            />
-            <button className="btn" onClick={p.onSave}>{p.isSavedVersion ? 'Update version' : 'Save as version'}</button>
-            {p.savedNote && <span className="saved-note">{p.savedNote}</span>}
-          </div>
+          {side === 'links' && <LinksCard resume={p.resume} onChange={p.setResume} />}
         </section>
 
         <section className="doc-col">
@@ -145,8 +148,7 @@ export default function EditPage(p: Props) {
           {tab === 'page' && (
             <>
               <p className="muted small doc-hint">
-                Click any text to edit it. Drag ⋮⋮ to move a section or a line. Enter adds a bullet below.
-                Links show in blue: click one to edit it as [text](https://…), or Ctrl/Cmd-click to open it.
+                Click text to edit · drag ⋮⋮ to move · Enter adds a bullet · blue = link (Ctrl/Cmd-click to open)
               </p>
               <PageEditor resume={p.resume} onChange={p.setResume} style={style} onMargins={m => setStyle({ ...style, margins: m })} />
             </>
@@ -157,7 +159,7 @@ export default function EditPage(p: Props) {
               <p className="muted small doc-hint">
                 {wordCount(p.resume)} words. First line = your name, next = contact details. Short lines like "Experience" become headings.
                 "Company | Role | Jan 2024 – Present" puts dates on the right. Lines starting with • or - become bullets.
-                Links: [LinkedIn](https://linkedin.com/in/you). Web and email addresses become links on their own.
+                Links: [LinkedIn](https://linkedin.com/in/you).
               </p>
               <textarea className="editor" value={p.resume} onChange={e => p.setResume(e.target.value)} spellCheck aria-label="Your resume" />
             </>

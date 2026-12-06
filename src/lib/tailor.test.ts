@@ -62,3 +62,38 @@ describe('guessJobTitle on pasted job-site pages', () => {
     expect(guessJobTitle('Uline\nPleasant Prairie, WI\nSenior Business Intelligence Analyst\nAbout the job')).toBe('Senior Business Intelligence Analyst');
   });
 });
+
+import { guessCompany } from './tailor';
+import { SAMPLE_JD } from './samples';
+
+describe('guessCompany', () => {
+  it('reads "Company · City" lines', () => {
+    expect(guessCompany(SAMPLE_JD)).toBe('Northwind Financial');
+    expect(guessCompany('Pay from $90,000 per year\nData Analyst\nUline · Pleasant Prairie, WI')).toBe('Uline');
+  });
+  it('reads an "About Company" heading', () => {
+    expect(guessCompany('Data Analyst\nToronto, ON\nAbout Shopify\nShopify builds commerce tools.')).toBe('Shopify');
+  });
+  it('reads "Company is a ..." sentences', () => {
+    expect(guessCompany('Senior Analyst\nAcme Robotics is a fast-growing startup in Toronto.')).toBe('Acme Robotics');
+  });
+  it('returns nothing when it cannot tell', () => {
+    expect(guessCompany('Data Analyst\nResponsibilities\n- Build reports')).toBe('');
+  });
+});
+
+import { migrateVersion, needsFollowUp } from './storage';
+
+describe('applications', () => {
+  it('turns an old saved version into an application', () => {
+    const a = migrateVersion({ id: 'x', name: 'Data Analyst', resume: 'r', jd: 'j', score: 70, savedAt: 5 });
+    expect(a).toMatchObject({ id: 'x', position: 'Data Analyst', company: '', status: 'not_applied', score: 70, createdAt: 5 });
+  });
+  it('suggests a follow-up after 10 days with no answer', () => {
+    const day = 86_400_000;
+    const base = migrateVersion({ id: 'x', resume: '', jd: '', score: null, savedAt: 0 });
+    expect(needsFollowUp({ ...base, status: 'applied', appliedAt: 0 }, 12 * day)).toBe(12);
+    expect(needsFollowUp({ ...base, status: 'applied', appliedAt: 0 }, 5 * day)).toBeNull();
+    expect(needsFollowUp({ ...base, status: 'interview', appliedAt: 0 }, 30 * day)).toBeNull();
+  });
+});
