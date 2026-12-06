@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { MatchResult, Term } from './lib/match';
+import type { Term } from './lib/match';
+import type { Analysis } from './lib/analyze';
 import { mentions } from './lib/match';
 import { loadStyle, saveStyle, type ResumeStyle } from './lib/style';
 import { listLinks } from './lib/links';
-import { RequirementsCard, ScoreRing, TailorPanel, TermList, verdict, wordCount } from './components';
+import { AtsChecksCard, RequirementsCard, ScoreBreakdown, ScoreRing, TailorPanel, TermList, verdict, wordCount } from './components';
 import type { Checklist } from './lib/requirements';
 import ResumePreview, { DownloadButtons } from './ResumePreview';
 import PageEditor from './PageEditor';
@@ -15,7 +16,7 @@ interface Props {
   jobTitle: string;
   resume: string;
   setResume: (r: string) => void;
-  result: MatchResult;
+  result: Analysis;
   checklist: Checklist | null;
   keptLines: string[];
   lastAdded: string[];
@@ -124,6 +125,13 @@ export default function EditPage(p: Props) {
                   </p>
                 )}
               </div>
+
+              <details className="card bd-card">
+                <summary><h3>Score breakdown</h3> <span className="muted small">where the {p.result.score}% comes from</span></summary>
+                <ScoreBreakdown analysis={p.result} />
+              </details>
+
+              <AtsChecksCard analysis={p.result} collapsible />
 
               {p.checklist && (
                 <RequirementsCard

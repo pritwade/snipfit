@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { cleanJD, keptText } from './cleanJD';
-import { match } from './match';
+import { analyze } from './analyze';
+import { neededFor } from './analyze';
 import { buildChecklist } from './requirements';
 import { SAMPLE_JD, SAMPLE_RESUME } from './samples';
-import { buildReportPdf, neededFor, reportBlocks, reportFileName } from './report';
+import { buildReportPdf, reportBlocks, reportFileName } from './report';
 
 function input() {
   const clean = cleanJD(SAMPLE_JD);
@@ -11,7 +12,7 @@ function input() {
     jobTitle: 'Data Analyst at Northwind Financial',
     posting: keptText(clean),
     resume: SAMPLE_RESUME,
-    result: match(clean, SAMPLE_RESUME),
+    result: analyze(clean, SAMPLE_JD, SAMPLE_RESUME),
     checklist: buildChecklist(clean, SAMPLE_RESUME),
     date: new Date(2026, 11, 6),
   };
@@ -29,10 +30,10 @@ describe('AI report', () => {
     expect(all).toMatch(/Match score: \d+%/);
   });
 
-  it('lists the fewest missing keywords to reach 80%', () => {
+  it('lists the missing keywords that raise the score most', () => {
     const r = input().result;
     const need = neededFor(r, 80)!;
-    expect(need.reaches).toBeGreaterThanOrEqual(80);
+    expect(need.reaches).toBeGreaterThan(r.score);
     expect(need.terms.length).toBeLessThanOrEqual(r.missing.length);
   });
 

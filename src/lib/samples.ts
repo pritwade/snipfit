@@ -37,14 +37,18 @@ Show more
 `;
 
 export const SAMPLE_RESUME = `Prit Example
-Data Analyst | Toronto
+Toronto, ON | prit@example.com | 416-555-0123 | linkedin.com/in/prit-example
 
 Experience
+Maple Retail | Data Analyst | Jun 2023 – Present | Toronto, ON
 - Built Power BI dashboards and DAX measures used by 40 users across finance
 - Wrote SQL to clean and validate data; reduced reporting errors by 30%
 - Automated weekly Excel reports with Python and Pandas
 - Worked on data pipelines in Databricks with PySpark
 - Responsible for stakeholder updates
+
+Education
+Bachelor of Commerce, York University | 2019 – 2023
 
 Skills
 SQL, Python, Power BI, DAX, Excel, Tableau, PySpark, Databricks`;

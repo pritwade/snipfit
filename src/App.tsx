@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cleanJD, keptText, type Section } from './lib/cleanJD';
-import { match, mentions, type Term } from './lib/match';
-import { Progress, RequirementsCard, ScoreRing, TailorPanel, TermList, resumeTitle, verdict, wordCount } from './components';
+import { mentions, type Term } from './lib/match';
+import { analyze } from './lib/analyze';
+import { AtsChecksCard, Progress, RequirementsCard, ScoreBreakdown, ScoreRing, TailorPanel, TermList, resumeTitle, verdict, wordCount } from './components';
 import Welcome from './Welcome';
 import ShareCard from './ShareCard';
 import { buildChecklist } from './lib/requirements';
@@ -69,7 +70,7 @@ export default function App() {
   }, [jd, overrides]);
 
   const keptLines = useMemo(() => cleaned.sections.filter(s => s.keep).flatMap(s => s.lines), [cleaned]);
-  const result = useMemo(() => (jd.trim() && resume.trim() ? match(cleaned, resume) : null), [cleaned, resume, jd]);
+  const result = useMemo(() => (jd.trim() && resume.trim() ? analyze(cleaned, jd, resume) : null), [cleaned, resume, jd]);
   const checklist = useMemo(() => (jd.trim() && resume.trim() ? buildChecklist(cleaned, resume) : null), [cleaned, resume, jd]);
   const active = apps.find(a => a.id === activeId) ?? null;
   const jobTitle = active ? appTitle(active) : [guessJobTitle(jd), guessCompany(jd)].filter(Boolean).join(' at ');
@@ -249,7 +250,7 @@ export default function App() {
   );
 
   // The editor stays open while the resume is emptied (score 0%), as long as there's a job posting.
-  const editResult = result ?? (route === 'edit' && jd.trim() ? match(cleaned, resume) : null);
+  const editResult = result ?? (route === 'edit' && jd.trim() ? analyze(cleaned, jd, resume) : null);
   if (route === 'edit' && editResult) {
     return (
       <>
@@ -452,16 +453,19 @@ export default function App() {
                   <div className="score-text">
                     <h3>{verdict(result.score)}</h3>
                     <p className="muted">
-                      {result.matched.length} of {result.matched.length + result.missing.length} keywords found. Keywords from the requirements count more.
+                      {result.matched.length} of {result.matched.length + result.missing.length} keywords found. The score also checks the job title{result.education ? ', education' : ''} and ATS format.
                     </p>
                     <Progress before={baseline} after={result.score} onShare={() => setShareOpen(true)} />
                   </div>
+                  <ScoreBreakdown analysis={result} />
                   <button className={`btn ${active ? 'ghost' : ''} save-btn`} onClick={() => setSaveOpen(true)}>
                     {active ? 'Saved · Update' : 'Save application'}
                   </button>
                 </div>
 
                 <ReportCard jobTitle={jobTitle} posting={keptText(cleaned)} resume={resume} result={result} checklist={checklist} />
+
+                <AtsChecksCard analysis={result} />
 
                 {checklist && (
                   <RequirementsCard checklist={checklist} onPick={name => { if (result.missing.some(m => m.name === name)) setSelected(name); }} />
@@ -491,6 +495,7 @@ export default function App() {
                   <summary>More details: keywords you have, experience asked for, wording</summary>
                   <h4>Already in your resume</h4>
                   <TermList terms={result.matched} kind="matched" />
+                  {result.matched.some(t => t.skillsOnly) && <p className="muted small">Dashed = only in your Skills list, not shown in a bullet.</p>}
                   {result.years.length > 0 && (
                     <>
                       <h4>Experience the posting asks for</h4>
@@ -512,7 +517,7 @@ export default function App() {
       )}
 
       <footer className="foot">
-        Snipfit checks keyword and skill matches. No tool can see exactly how an employer's ATS ranks resumes.
+        Snipfit checks keywords, job title, education and ATS format. No tool can see exactly how an employer's ATS ranks resumes.
         {' · '}<button className="link small" onClick={() => go('privacy')}>Privacy</button>
       </footer>
       {dialog}

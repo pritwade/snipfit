@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { MatchResult } from './lib/match';
+import type { Analysis } from './lib/analyze';
 import type { Checklist } from './lib/requirements';
 import { buildReportPdf, reportFileName } from './lib/report';
 
@@ -7,7 +7,7 @@ interface Props {
   jobTitle: string;
   posting: string;
   resume: string;
-  result: MatchResult;
+  result: Analysis;
   checklist: Checklist | null;
 }
 

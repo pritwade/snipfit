@@ -13,7 +13,7 @@ export interface ResumeDoc {
   blocks: Block[];
 }
 
-const KNOWN_HEADINGS = [
+export const KNOWN_HEADINGS = [
   'summary', 'professional summary', 'profile', 'about me', 'objective', 'career objective',
   'experience', 'professional experience', 'work experience', 'employment history', 'relevant experience',
   'projects', 'selected projects', 'personal projects', 'academic projects',

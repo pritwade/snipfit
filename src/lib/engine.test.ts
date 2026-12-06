@@ -125,3 +125,36 @@ describe('company names', () => {
     expect([...r.missing, ...r.matched].map(t => t.name.toLowerCase())).not.toContain('uline');
   });
 });
+
+import { norm, stem, withoutSkillsSection } from './match';
+
+describe('word forms', () => {
+  it('reduces word forms to one root', () => {
+    const same = [['dashboards', 'dashboard'], ['automated', 'automate'], ['automating', 'automate'], ['analyzed', 'analyze'],
+      ['policies', 'policy'], ['planned', 'plan'], ['modeling', 'model'], ['reports', 'report'], ['kpis', 'kpi']];
+    for (const [a, b] of same) expect(stem(a), `${a} vs ${b}`).toBe(stem(b));
+    expect(stem('marketing')).not.toBe(stem('market'));
+    expect(stem('analysis')).toBe('analysis');
+    expect(norm('node.js c++ ga4')).toBe('node.js c++ ga4');
+  });
+
+  it('matches a plural or past tense in the resume', () => {
+    const jd = 'Requirements\n- Experience with reconciliations and forecasting\n- Strong dashboard skills';
+    const r = match(cleanJD(jd), 'Experience\n- Reconciled accounts and built dashboards; forecasted demand');
+    expect(r.matched.map(t => t.name)).toEqual(expect.arrayContaining(['Dashboards', 'Forecasting']));
+  });
+});
+
+describe('skills only in the Skills section', () => {
+  const jd = 'Requirements\n- SQL and Tableau\n- Python';
+  const resume = 'Sam\n\nExperience\n- Wrote SQL reports\n\nSkills\nSQL, Tableau, Python';
+  it('removes the Skills section', () => {
+    expect(withoutSkillsSection(resume)).not.toContain('Tableau');
+    expect(withoutSkillsSection('Me\nSkills: SQL, Excel\n\nExperience\n- Built SQL')).not.toContain('Excel');
+  });
+  it('flags skills that no bullet shows', () => {
+    const r = match(cleanJD(jd), resume);
+    expect(r.matched.filter(t => t.skillsOnly).map(t => t.name).sort()).toEqual(['Python', 'Tableau']);
+    expect(r.matched.find(t => t.name === 'SQL')?.skillsOnly).toBeFalsy();
+  });
+});

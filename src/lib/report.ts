@@ -2,7 +2,7 @@
 // Plain, readable text, so it can be attached to an AI chatbot or read by a person.
 
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
-import type { MatchResult, Term } from './match';
+import { neededFor, shareOf, type Analysis } from './analyze';
 import type { Checklist } from './requirements';
 import { formatYears } from './requirements';
 import { makeSanitizer } from './exportPdf';
@@ -12,7 +12,7 @@ export interface ReportInput {
   jobTitle: string; // "Data Analyst at Northwind Financial"
   posting: string; // the cleaned posting (what Snipfit kept)
   resume: string;
-  result: MatchResult;
+  result: Analysis;
   checklist: Checklist | null;
   date?: Date;
 }
@@ -27,21 +27,6 @@ export type Block =
   | { kind: 'gap' };
 
 const VERDICT = (s: number) => (s >= 80 ? 'strong match' : s >= 60 ? 'good match with a few gaps' : s >= 40 ? 'partial match' : 'weak match');
-
-// The fewest missing keywords that would lift the score to the target, most important first.
-export function neededFor(result: MatchResult, target: number): { terms: Term[]; reaches: number } | null {
-  const all = [...result.matched, ...result.missing];
-  const total = all.reduce((a, t) => a + t.weight, 0);
-  if (!total || result.score >= target) return null;
-  let got = result.matched.reduce((a, t) => a + t.weight, 0);
-  const terms: Term[] = [];
-  for (const t of [...result.missing].sort((a, b) => b.weight - a.weight)) {
-    if ((got / total) * 100 >= target) break;
-    terms.push(t);
-    got += t.weight;
-  }
-  return { terms, reaches: Math.round((got / total) * 100) };
-}
 
 export function reportBlocks(r: ReportInput): Block[] {
   const { result, checklist } = r;
@@ -65,12 +50,28 @@ export function reportBlocks(r: ReportInput): Block[] {
 
   // ---- 3. Match report: what can be changed ----
   b.push({ kind: 'h1', text: '3. Match report' });
-  b.push({ kind: 'p', text: `Match score: ${result.score}% (${VERDICT(result.score)}). ${result.matched.length} of ${result.matched.length + result.missing.length} keywords from the posting are in the resume. Keywords from the requirements count more.`, bold: true });
+  b.push({ kind: 'p', text: `Match score: ${result.score}% (${VERDICT(result.score)}). ${result.matched.length} of ${result.matched.length + result.missing.length} keywords from the posting are in the resume.`, bold: true });
   if (checklist && checklist.items.length) {
     b.push({ kind: 'p', text: `Requirements: ${checklist.met} of ${checklist.items.length} met${checklist.partial ? `, ${checklist.partial} partly met` : ''}${checklist.missing ? `, ${checklist.missing} missing` : ''}.` });
   }
   if (need && need.terms.length) {
-    b.push({ kind: 'p', text: `To reach 80%: ${need.terms.map(t => t.name).join(', ')} (about ${need.reaches}% with all of these).` });
+    b.push({ kind: 'p', text: need.reaches >= 80
+      ? `To reach 80%: ${need.terms.map(t => t.name).join(', ')} (about ${need.reaches}% with all of these).`
+      : `Adding every missing keyword reaches about ${need.reaches}%. The rest comes from the checks below.` });
+  }
+
+  b.push({ kind: 'h2', text: 'Score breakdown' });
+  for (const p of result.parts) b.push({ kind: 'li', text: `${p.label}: ${p.score}% (${p.detail}), ${shareOf(p, result.parts)}% of the score` });
+
+  const checkRows = [
+    ...(result.title ? [{ label: 'Job title', status: result.title.status, detail: result.title.detail }] : []),
+    ...(result.education ? [{ label: 'Education', status: result.education.status, detail: result.education.detail }] : []),
+    ...result.checks,
+  ];
+  const fix = checkRows.filter(c => c.status !== 'pass');
+  if (fix.length) {
+    b.push({ kind: 'h2', text: `ATS checks to fix (${fix.length})` });
+    for (const c of fix) b.push({ kind: 'li', text: `[${c.status === 'fail' ? 'FIX' : 'IMPROVE'}] ${c.label}: ${c.detail}` });
   }
 
   if (result.missing.length) {
@@ -106,7 +107,7 @@ export function reportBlocks(r: ReportInput): Block[] {
   }
   if (result.matched.length) {
     b.push({ kind: 'h2', text: `Already in the resume (${result.matched.length})` });
-    b.push({ kind: 'p', text: result.matched.map(t => `${t.name}${t.inRequirements ? ' *' : ''}`).join(', ') + (result.matched.some(t => t.inRequirements) ? '   (* = in the requirements)' : '') });
+    b.push({ kind: 'p', text: result.matched.map(t => `${t.name}${t.inRequirements ? ' *' : ''}${t.skillsOnly ? ' (only in Skills)' : ''}`).join(', ') + (result.matched.some(t => t.inRequirements) ? '   (* = in the requirements)' : '') });
   }
   return b;
 }

@@ -2,6 +2,8 @@ import type { Checklist, Requirement } from './lib/requirements';
 import { formatYears } from './lib/requirements';
 import { useState } from 'react';
 import type { Term } from './lib/match';
+import type { Analysis } from './lib/analyze';
+import { shareOf } from './lib/analyze';
 import { whereItFits } from './lib/tailor';
 
 export function TailorPanel({ term, context, onAdd, onClose }: { term: Term; context: string[]; onAdd: () => void; onClose: () => void }) {
@@ -83,7 +85,7 @@ export function TermList({ terms, kind, selected, onSelect }: {
                   {t.name}
                 </button>
               ) : (
-                <span key={t.name} className={`pill ${kind}`} title={`In posting ${t.jdCount}× · in resume ${t.resumeCount}×`}>
+                <span key={t.name} className={`pill ${kind}${t.skillsOnly ? ' skills-only' : ''}`} title={`In posting ${t.jdCount}× · in resume ${t.resumeCount}×${t.skillsOnly ? ' · only in your Skills list' : ''}`}>
                   {t.inRequirements && <span className="star">★</span>}
                   {t.name}
                 </span>
@@ -195,6 +197,63 @@ export function Progress({ before, after, onShare }: { before: number | null; af
       <strong>now {after}%</strong>
       <span className="delta">{diff > 0 ? '+' : ''}{diff}</span>
       {onShare && diff >= 5 && <button className="link small share-link" onClick={onShare}>Share your progress</button>}
+    </div>
+  );
+}
+
+// ---------- Score breakdown and ATS checks ----------
+
+// Where the score's points come from: one row per part, with its share of the total.
+export function ScoreBreakdown({ analysis }: { analysis: Analysis }) {
+  const { parts } = analysis;
+  return (
+    <div className="breakdown">
+      {parts.map(p => (
+        <div key={p.id} className="bd-row" title={`${shareOf(p, parts)}% of the score`}>
+          <span className="bd-label">{p.label}</span>
+          <span className="bd-bar" aria-hidden="true"><span style={{ width: `${p.score}%` }} className={p.score >= 70 ? 'good' : p.score >= 45 ? 'mid' : 'low'} /></span>
+          <span className="bd-value">{p.score}%</span>
+          <span className="bd-detail muted small">{p.detail} · counts for {shareOf(p, parts)}% of the score</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const CHECK_ICON = { pass: '✓', warn: '!', fail: '✕' } as const;
+
+export function AtsChecksCard({ analysis, collapsible = false }: { analysis: Analysis; collapsible?: boolean }) {
+  const rows = [
+    ...(analysis.title ? [{ id: 'title', label: 'Job title', status: analysis.title.status, detail: analysis.title.detail }] : []),
+    ...(analysis.education ? [{ id: 'education', label: 'Education', status: analysis.education.status, detail: analysis.education.detail }] : []),
+    ...analysis.checks,
+  ];
+  const order = { fail: 0, warn: 1, pass: 2 } as const;
+  const sorted = [...rows].sort((a, b) => order[a.status] - order[b.status]);
+  const issues = rows.filter(r => r.status !== 'pass').length;
+  const summary = issues ? `${issues} to fix · ${rows.length - issues} passed` : `All ${rows.length} passed`;
+  const body = (
+    <ul className="checks">
+      {sorted.map(r => (
+        <li key={r.id} className={r.status}>
+          <span className="check-icon" aria-label={r.status}>{CHECK_ICON[r.status]}</span>
+          <span><strong>{r.label}</strong> <span className="small">{r.detail}</span></span>
+        </li>
+      ))}
+    </ul>
+  );
+  if (collapsible) {
+    return (
+      <details className="card checks-card" open={issues > 0}>
+        <summary><h3>ATS checks</h3> <span className="muted small">{summary}</span></summary>
+        {body}
+      </details>
+    );
+  }
+  return (
+    <div className="card checks-card">
+      <div className="label-row"><h3>ATS checks</h3><span className="muted small">{summary}</span></div>
+      {body}
     </div>
   );
 }

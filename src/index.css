@@ -545,3 +545,29 @@ a.logo:hover { opacity: 0.8; }
 /* Report download */
 .report-card h3 { margin-top: 0; }
 .report-card .at-foot { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+
+/* Score breakdown */
+.breakdown { flex-basis: 100%; display: grid; gap: 8px; margin-top: 6px; }
+.bd-row { display: grid; grid-template-columns: minmax(120px, 1.2fr) 2fr 44px; grid-template-rows: auto auto; column-gap: 10px; align-items: center; font-size: 14px; }
+.bd-label { grid-column: 1; }
+.bd-bar { grid-column: 2; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.bd-bar span { display: block; height: 100%; border-radius: 999px; }
+.bd-bar .good { background: var(--good); }
+.bd-bar .mid { background: var(--warn); }
+.bd-bar .low { background: var(--bad); }
+.bd-value { grid-column: 3; text-align: right; font-weight: 600; }
+.bd-detail { grid-column: 1 / -1; margin-top: -2px; }
+.bd-card summary, .checks-card summary { display: flex; align-items: baseline; gap: 8px; cursor: pointer; list-style: none; }
+.bd-card summary h3, .checks-card summary h3 { margin: 0; }
+.bd-card[open] summary, .checks-card[open] summary { margin-bottom: 10px; }
+
+/* ATS checks */
+.checks { list-style: none; padding: 0; margin: 6px 0 0; }
+.checks li { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.4; }
+.checks li:first-child { border-top: none; }
+.check-icon { flex: 0 0 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #fff; }
+.checks li.pass .check-icon { background: var(--good); }
+.checks li.warn .check-icon { background: var(--warn); }
+.checks li.fail .check-icon { background: var(--bad); }
+.checks li.pass { color: var(--muted); }
+.pill.skills-only { outline: 1px dashed currentColor; outline-offset: -1px; }
