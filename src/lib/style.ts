@@ -3,6 +3,9 @@
 export interface ResumeStyle {
   font: 'sans' | 'serif';
   size: number; // body text, points
+  nameSize: number; // your name at the top
+  headingSize: number; // section headings like EXPERIENCE
+  entrySize: number; // "Company | Role | Dates" lines
   margins: Margins; // points, each side set separately
   spacing: 'compact' | 'normal' | 'relaxed';
   nameAlign: 'center' | 'left';
@@ -33,13 +36,24 @@ export function presetOf(m: Margins): keyof typeof MARGIN_PRESETS | null {
 export const DEFAULT_STYLE: ResumeStyle = {
   font: 'sans',
   size: 10.5,
+  nameSize: 18,
+  headingSize: 11,
+  entrySize: 10.5,
   margins: MARGIN_PRESETS.normal,
   spacing: 'normal',
   nameAlign: 'center',
   headingRule: true,
 };
 
-export const SIZES = [10, 10.5, 11, 11.5, 12];
+// Allowed range and step for each text size control, in points.
+export const SIZE_RANGE = {
+  nameSize: { min: 12, max: 28, step: 1 },
+  headingSize: { min: 9, max: 16, step: 0.5 },
+  entrySize: { min: 8.5, max: 14, step: 0.5 },
+  size: { min: 8.5, max: 13, step: 0.5 },
+} as const;
+export type SizeKey = keyof typeof SIZE_RANGE;
+export const clampSize = (k: SizeKey, v: number) => Math.min(SIZE_RANGE[k].max, Math.max(SIZE_RANGE[k].min, Math.round(v * 2) / 2));
 
 
 export const LINE_FACTOR: Record<ResumeStyle['spacing'], number> = { compact: 1.18, normal: 1.3, relaxed: 1.45 };
@@ -63,6 +77,12 @@ export function loadStyle(): ResumeStyle {
       saved.margins = MARGIN_PRESETS[saved.margin as keyof typeof MARGIN_PRESETS];
     }
     delete saved.margin;
+    // Older saves had one size; derive the others from it the way they used to be drawn.
+    if (typeof saved.size === 'number' && saved.nameSize === undefined) {
+      saved.nameSize = Math.round(saved.size * 1.72);
+      saved.headingSize = saved.size + 0.5;
+      saved.entrySize = saved.size;
+    }
     return { ...DEFAULT_STYLE, ...saved };
   } catch {
     return DEFAULT_STYLE;

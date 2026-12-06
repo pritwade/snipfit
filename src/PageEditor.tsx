@@ -152,6 +152,9 @@ export default function PageEditor({ resume, onChange, style, onMargins }: Props
   const pageVars = {
     '--pf': FONT_NAMES[style.font].web,
     '--ps': `${style.size}pt`,
+    '--pname': `${style.nameSize}pt`,
+    '--phead': `${style.headingSize}pt`,
+    '--pentry': `${style.entrySize}pt`,
     '--plh': String(LINE_FACTOR[style.spacing]),
     '--pg': String(GAP_FACTOR[style.spacing]),
     '--pmt': `${m.top}pt`,

@@ -22,14 +22,14 @@ export async function buildDocx(doc: ResumeDoc, style: ResumeStyle = DEFAULT_STY
     children.push(new Paragraph({
       alignment: align,
       spacing: { after: 60 },
-      children: [new TextRun({ text: doc.name, bold: true, size: pt(Math.round(body * 1.72 * 2) / 2), font: FONT })],
+      children: [new TextRun({ text: doc.name, bold: true, size: pt(style.nameSize), font: FONT })],
     }));
   }
   for (const c of doc.contact) {
     children.push(new Paragraph({
       alignment: align,
       spacing: { after: 40 },
-      children: [new TextRun({ text: c, size: pt(body - 1), font: FONT, color: '4D4D4D' })],
+      children: [new TextRun({ text: c, size: pt(Math.max(8, body - 1)), font: FONT, color: '4D4D4D' })],
     }));
   }
 
@@ -39,11 +39,11 @@ export async function buildDocx(doc: ResumeDoc, style: ResumeStyle = DEFAULT_STY
         spacing: { before: Math.round(220 * G), after: Math.round(80 * G) },
         keepNext: true,
         ...(style.headingRule ? { border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: '4D4D4D', space: 2 } } } : {}),
-        children: [new TextRun({ text: b.text.toUpperCase(), bold: true, size: pt(body + 0.5), font: FONT })],
+        children: [new TextRun({ text: b.text.toUpperCase(), bold: true, size: pt(style.headingSize), font: FONT })],
       }));
     } else if (b.kind === 'entry') {
-      const runs = [new TextRun({ text: b.left, bold: true, size: pt(body), font: FONT })];
-      if (b.right) runs.push(new TextRun({ text: `\t${b.right}`, size: pt(body), font: FONT, color: '4D4D4D' }));
+      const runs = [new TextRun({ text: b.left, bold: true, size: pt(style.entrySize), font: FONT })];
+      if (b.right) runs.push(new TextRun({ text: `\t${b.right}`, size: pt(style.entrySize), font: FONT, color: '4D4D4D' }));
       children.push(new Paragraph({
         spacing: { before: Math.round(100 * G), after: 20, line },
         keepNext: true,

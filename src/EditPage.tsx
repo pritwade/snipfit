@@ -95,7 +95,7 @@ export default function EditPage(p: Props) {
             />
           )}
 
-          <StylePanel style={style} onChange={setStyle} />
+          <StylePanel style={style} onChange={setStyle} resume={p.resume} />
 
           {(p.result.weakPhrases.length > 0 || p.result.overused.length > 0 || p.result.years.length > 0 || p.result.matched.length > 0) && (
             <details className="card tips">

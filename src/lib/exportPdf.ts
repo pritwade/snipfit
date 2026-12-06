@@ -12,6 +12,11 @@ const SOFT = rgb(0.3, 0.3, 0.3);
 interface Run { text: string; bold: boolean }
 
 export async function buildPdf(doc: ResumeDoc, style: ResumeStyle = DEFAULT_STYLE): Promise<Uint8Array> {
+  return (await layout(doc, style)).pdf.save();
+}
+
+// Lays out the resume. Also reports the page count and how many body lines spill onto the last page.
+async function layout(doc: ResumeDoc, style: ResumeStyle) {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`${doc.name} Resume`);
   pdf.setAuthor(doc.name);
@@ -24,7 +29,8 @@ export async function buildPdf(doc: ResumeDoc, style: ResumeStyle = DEFAULT_STYL
   const TEXT_W = PAGE_W - ML - MR;
   const centreX = (w: number) => ML + (TEXT_W - w) / 2; // centred within the text area
   const body = style.size;
-  const SIZE = { name: Math.round(body * 1.72 * 2) / 2, contact: body - 1, heading: body + 0.5, body };
+  const SIZE = { name: style.nameSize, contact: Math.max(8, body - 1), heading: style.headingSize, entry: style.entrySize, body };
+  const ENTRY_LEAD = SIZE.entry * LINE_FACTOR[style.spacing];
   const LEAD = body * LINE_FACTOR[style.spacing];
   const G = GAP_FACTOR[style.spacing];
   const safe = makeSanitizer(regular);
@@ -62,14 +68,14 @@ export async function buildPdf(doc: ResumeDoc, style: ResumeStyle = DEFAULT_STYL
       y -= 3;
     } else if (b.kind === 'entry') {
       const right = safe(b.right);
-      const rw = right ? regular.widthOfTextAtSize(right, SIZE.body) : 0;
-      const lines = wrapRuns([{ text: safe(b.left), bold: true }], TEXT_W - (rw ? rw + 12 : 0), SIZE.body, regular, bold);
-      need(LEAD * lines.length + 5 * G);
+      const rw = right ? regular.widthOfTextAtSize(right, SIZE.entry) : 0;
+      const lines = wrapRuns([{ text: safe(b.left), bold: true }], TEXT_W - (rw ? rw + 12 : 0), SIZE.entry, regular, bold);
+      need(ENTRY_LEAD * lines.length + LEAD + 5 * G); // keep a job line with the line after it
       y -= 5 * G;
       lines.forEach((line, i) => {
-        y -= LEAD;
-        drawRuns(page, line, ML, y, SIZE.body, regular, bold, INK);
-        if (i === 0 && right) page.drawText(right, { x: PAGE_W - MR - rw, y, size: SIZE.body, font: regular, color: SOFT });
+        y -= ENTRY_LEAD;
+        drawRuns(page, line, ML, y, SIZE.entry, regular, bold, INK);
+        if (i === 0 && right) page.drawText(right, { x: PAGE_W - MR - rw, y, size: SIZE.entry, font: regular, color: SOFT });
       });
     } else {
       const runs: Run[] = b.label ? [{ text: safe(b.label) + ':', bold: true }, { text: safe(b.text), bold: false }] : [{ text: safe(b.text), bold: false }];
@@ -86,7 +92,8 @@ export async function buildPdf(doc: ResumeDoc, style: ResumeStyle = DEFAULT_STYL
     }
   }
 
-  return pdf.save();
+  const lastPageLines = Math.ceil((PAGE_H - MT - y) / LEAD);
+  return { pdf, pages: pdf.getPageCount(), lastPageLines };
 }
 
 // Word-wrap runs of regular and bold text to a width.
@@ -151,4 +158,59 @@ function makeSanitizer(font: PDFFont) {
         return ok.get(ch) ? ch : '';
       })
       .join('');
+}
+
+// How many pages a resume takes with these settings.
+export async function countPages(doc: ResumeDoc, style: ResumeStyle): Promise<number> {
+  return (await layout(doc, style)).pages;
+}
+
+// How far over one page the resume runs at these settings, in body lines (0 if it fits).
+export async function overflowLines(doc: ResumeDoc, style: ResumeStyle): Promise<number> {
+  const r = await layout(doc, style);
+  return r.pages <= 1 ? 0 : (r.pages - 2) * 50 + r.lastPageLines;
+}
+
+// Shrinks spacing, margins and sizes one step at a time until the resume fits on one page.
+// Stops at readable limits (body 9.5 pt, 0.4 inch margins). Returns null if it still doesn't fit.
+export async function fitToOnePage(doc: ResumeDoc, start: ResumeStyle): Promise<ResumeStyle | null> {
+  let s = { ...start, margins: { ...start.margins } };
+  if ((await countPages(doc, s)) <= 1) return s;
+  const steps: ((x: ResumeStyle) => ResumeStyle | null)[] = [
+    x => (x.spacing !== 'compact' ? { ...x, spacing: 'compact' } : null),
+    x => shrinkMargins(x, 36, 34),
+    x => (x.nameSize > 16 ? { ...x, nameSize: 16 } : null),
+    x => (x.headingSize > 10.5 ? { ...x, headingSize: 10.5 } : null),
+    x => (x.size > 10 || x.entrySize > 10 ? { ...x, size: Math.min(x.size, 10), entrySize: Math.min(x.entrySize, 10) } : null),
+    x => shrinkMargins(x, 30, 29),
+    x => (x.headingSize > 10 ? { ...x, headingSize: 10 } : null),
+    x => (x.size > 9.5 || x.entrySize > 9.5 ? { ...x, size: Math.min(x.size, 9.5), entrySize: Math.min(x.entrySize, 9.5) } : null),
+  ];
+  for (const step of steps) {
+    const next = step(s);
+    if (!next) continue;
+    s = next;
+    if ((await countPages(doc, s)) <= 1) return s;
+  }
+  return null;
+}
+
+// The tightest readable settings fitToOnePage would try, used to say how much is left to cut.
+export function tightestStyle(start: ResumeStyle): ResumeStyle {
+  const m = start.margins;
+  return {
+    ...start,
+    spacing: 'compact',
+    nameSize: Math.min(start.nameSize, 16),
+    headingSize: Math.min(start.headingSize, 10),
+    size: Math.min(start.size, 9.5),
+    entrySize: Math.min(start.entrySize, 9.5),
+    margins: { left: Math.min(m.left, 30), right: Math.min(m.right, 30), top: Math.min(m.top, 29), bottom: Math.min(m.bottom, 29) },
+  };
+}
+
+function shrinkMargins(x: ResumeStyle, side: number, topBottom: number): ResumeStyle | null {
+  const m = x.margins;
+  if (m.left <= side && m.right <= side && m.top <= topBottom && m.bottom <= topBottom) return null;
+  return { ...x, margins: { left: Math.min(m.left, side), right: Math.min(m.right, side), top: Math.min(m.top, topBottom), bottom: Math.min(m.bottom, topBottom) } };
 }
