@@ -1,10 +1,11 @@
 import { useState } from 'react';
 
-// First thing a new visitor sees: what Snipfit does, why it's different, and two ways to start.
-export default function Welcome({ onSample, onFile, onPaste }: {
+// First thing a new visitor sees: what Snipfit does, why it's different, and ways to start (or build a first resume).
+export default function Welcome({ onSample, onFile, onPaste, onBuild }: {
   onSample: () => void;
   onFile: (f: File) => void;
   onPaste: () => void;
+  onBuild: () => void;
 }) {
   const [over, setOver] = useState(false);
   return (
@@ -23,6 +24,7 @@ export default function Welcome({ onSample, onFile, onPaste }: {
           <button className="btn big" onClick={onSample}>Try it with a sample</button>
           <button className="link" onClick={onPaste}>or start with your own</button>
         </div>
+        <p className="welcome-build">First resume? <button className="link" onClick={onBuild}>Build one step by step</button>, free, with tips at every step.</p>
       </div>
       <label
         className={`dropzone ${over ? 'over' : ''}`}

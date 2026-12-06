@@ -12,6 +12,7 @@ import LinksCard from './LinksCard';
 import SaveDialog, { type SaveFields } from './SaveDialog';
 import TrackerPage from './TrackerPage';
 import PrivacyPage from './PrivacyPage';
+import BuilderPage from './BuilderPage';
 import { SAMPLE_JD, SAMPLE_RESUME } from './lib/samples';
 import { readResumeFile } from './lib/importResume';
 import { addToSkills, guessCompany, guessJobTitle } from './lib/tailor';
@@ -19,7 +20,7 @@ import { backupFileName, makeBackup, readBackup } from './lib/backup';
 import { loadStyle, saveStyle } from './lib/style';
 import { appTitle, deleteAllData, loadApplications, loadDraft, newId, saveApplications, saveDraft, type Application } from './lib/storage';
 
-type Route = 'home' | 'edit' | 'tracker' | 'privacy';
+type Route = 'home' | 'edit' | 'tracker' | 'privacy' | 'build';
 
 export default function App() {
   const draft = useMemo(loadDraft, []);
@@ -51,7 +52,7 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
   const go = (r: Route) => {
-    window.location.hash = { home: '#/', edit: '#/edit', tracker: '#/applications', privacy: '#/privacy' }[r];
+    window.location.hash = { home: '#/', edit: '#/edit', tracker: '#/applications', privacy: '#/privacy', build: '#/build' }[r];
   };
 
   // Keep the current text in this browser so a refresh doesn't lose it.
@@ -89,6 +90,18 @@ export default function App() {
     setSelected(null);
     setLastAdded([]);
     setUndoStack([]);
+  };
+
+  // A resume made in the builder becomes the current resume, ready to match against a posting.
+  const takeBuilt = (text: string) => {
+    setResume(text);
+    setFileName('Built with Snipfit');
+    setEditing(false);
+    setLastAdded([]);
+    setUndoStack([]);
+    setBaseline(null);
+    go('home');
+    setTimeout(() => { if (!jd.trim()) document.getElementById('jd')?.focus(); }, 50);
   };
 
   const loadSample = () => {
@@ -289,6 +302,7 @@ export default function App() {
           <a className="logo" href="#/" onClick={e => { e.preventDefault(); go('home'); }} aria-label="Snipfit home">snip<b>fit</b></a>
           <nav className="nav" aria-label="Main">
             <button className={route === 'home' ? 'on' : ''} onClick={() => go('home')}>Match</button>
+            <button className={route === 'build' ? 'on' : ''} onClick={() => go('build')}>Build a resume</button>
             <button className={route === 'tracker' ? 'on' : ''} onClick={() => go('tracker')}>
               My applications {apps.length > 0 && <span className="count">{apps.length}</span>}
             </button>
@@ -311,10 +325,13 @@ export default function App() {
           onSample={loadSample}
           onFile={f => onFile(f)}
           onPaste={() => document.getElementById('jd')?.focus()}
+          onBuild={() => go('build')}
         />
       )}
 
-      {route === 'privacy' ? (
+      {route === 'build' ? (
+        <BuilderPage hasResume={!!resume.trim()} onUse={takeBuilt} />
+      ) : route === 'privacy' ? (
         <PrivacyPage onDeleteAll={deleteEverything} />
       ) : route === 'tracker' ? (
         <TrackerPage
@@ -427,6 +444,9 @@ export default function App() {
                     placeholder="Upload your resume file, or paste the text here. The score updates as you edit."
                     autoFocus={editing}
                   />
+                  {!resume.trim() && (
+                    <p className="small build-hint">No resume yet? <button className="link" onClick={() => go('build')}>Build one step by step</button></p>
+                  )}
                   {resume.trim() && (
                     <div className="editor-actions">
                       <span className="muted small">Changes update the score as you type.</span>
@@ -531,6 +551,7 @@ function readRoute(): Route {
   const h = window.location.hash;
   if (h.startsWith('#/edit')) return 'edit';
   if (h.startsWith('#/privacy')) return 'privacy';
+  if (h.startsWith('#/build')) return 'build';
   if (h.startsWith('#/applications')) return 'tracker';
   return 'home';
 }

@@ -25,7 +25,7 @@ export default function PrivacyPage({ onDeleteAll }: { onDeleteAll: () => void }
       <section>
         <h3>What is saved, and where</h3>
         <ul>
-          <li>Your current resume and job posting, your saved applications, notes and design settings are kept in your browser's own storage on this device.</li>
+          <li>Your current resume and job posting, your resume-builder draft, your saved applications, notes and design settings are kept in your browser's own storage on this device.</li>
           <li>Nothing is saved on a Snipfit server. That is also why your applications don't appear on your other devices unless you move them with a backup file.</li>
           <li>There are no accounts, no sign-up and no passwords.</li>
         </ul>
