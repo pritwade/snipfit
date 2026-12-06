@@ -1,13 +1,30 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { cleanJD, type Section } from './lib/cleanJD';
-import { match, type Term } from './lib/match';
+import { match, mentions, type Term } from './lib/match';
 import { SAMPLE_JD, SAMPLE_RESUME } from './lib/samples';
+import { readResumeFile } from './lib/importResume';
+import { addToSkills, guessJobTitle, whereItFits } from './lib/tailor';
+import { loadDraft, loadVersions, newId, saveDraft, saveVersions, type Version } from './lib/storage';
 
 export default function App() {
-  const [jd, setJd] = useState('');
-  const [resume, setResume] = useState('');
+  const draft = useMemo(loadDraft, []);
+  const [jd, setJd] = useState(draft.jd);
+  const [resume, setResume] = useState(draft.resume);
   // Sections the user switched back on or off, keyed by heading so edits to the text keep the choice.
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  const [selected, setSelected] = useState<string | null>(null);
+  const [versions, setVersions] = useState<Version[]>(loadVersions);
+  const [activeVersion, setActiveVersion] = useState<string | null>(null);
+  const [upload, setUpload] = useState<{ state: 'idle' | 'reading' | 'done' | 'error'; msg?: string }>({ state: 'idle' });
+  const [versionName, setVersionName] = useState('');
+  const [savedNote, setSavedNote] = useState('');
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  // Keep the current text in this browser so a refresh doesn't lose it.
+  useEffect(() => {
+    const t = setTimeout(() => saveDraft(jd, resume), 400);
+    return () => clearTimeout(t);
+  }, [jd, resume]);
 
   const cleaned = useMemo(() => {
     const c = cleanJD(jd);
@@ -17,6 +34,8 @@ export default function App() {
     }
     return c;
   }, [jd, overrides]);
+
+  const keptLines = useMemo(() => cleaned.sections.filter(s => s.keep).flatMap(s => s.lines), [cleaned]);
 
   const result = useMemo(
     () => (jd.trim() && resume.trim() ? match(cleaned, resume) : null),
@@ -29,9 +48,72 @@ export default function App() {
     setJd(SAMPLE_JD);
     setResume(SAMPLE_RESUME);
     setOverrides({});
+    setSelected(null);
+    setActiveVersion(null);
+  };
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    setUpload({ state: 'reading' });
+    try {
+      const text = await readResumeFile(file);
+      setResume(text);
+      setUpload({ state: 'done', msg: `Read ${file.name}. Check the text below; layouts with columns can come out in a different order.` });
+    } catch (e) {
+      setUpload({ state: 'error', msg: e instanceof Error ? e.message : 'Could not read that file.' });
+    } finally {
+      if (fileInput.current) fileInput.current.value = '';
+    }
+  };
+
+  const saveVersion = () => {
+    const name = (versionName || guessJobTitle(jd)).trim() || 'Untitled job';
+    const existing = versions.find(v => v.id === activeVersion);
+    const v: Version = {
+      id: existing?.id ?? newId(),
+      name,
+      resume,
+      jd,
+      score: result?.score ?? null,
+      savedAt: Date.now(),
+    };
+    const list = [v, ...versions.filter(x => x.id !== v.id)];
+    if (saveVersions(list)) {
+      setVersions(list);
+      setActiveVersion(v.id);
+      setVersionName(name);
+      setSavedNote(existing ? 'Updated' : 'Saved');
+    } else {
+      setSavedNote('Could not save: browser storage is full or blocked');
+    }
+    setTimeout(() => setSavedNote(''), 2500);
+  };
+
+  const openVersion = (v: Version) => {
+    setJd(v.jd);
+    setResume(v.resume);
+    setOverrides({});
+    setSelected(null);
+    setActiveVersion(v.id);
+    setVersionName(v.name);
+  };
+
+  const deleteVersion = (id: string) => {
+    const list = versions.filter(v => v.id !== id);
+    if (saveVersions(list)) setVersions(list);
+    if (activeVersion === id) setActiveVersion(null);
+  };
+
+  const newJob = () => {
+    setJd('');
+    setOverrides({});
+    setSelected(null);
+    setActiveVersion(null);
+    setVersionName('');
   };
 
   const removedCount = cleaned.sections.filter(s => !s.keep).length + cleaned.removedLines.length;
+  const selectedTerm = result?.missing.find(t => t.name === selected) ?? null;
 
   return (
     <div className="page">
@@ -42,6 +124,27 @@ export default function App() {
         </div>
         <span className="privacy">Runs in your browser. Nothing is uploaded.</span>
       </header>
+
+      {versions.length > 0 && (
+        <div className="card versions">
+          <div className="versions-head">
+            <h3>Your saved versions</h3>
+            <button className="link" onClick={newJob}>+ New job, same resume</button>
+          </div>
+          <ul>
+            {versions.map(v => (
+              <li key={v.id} className={v.id === activeVersion ? 'active' : ''}>
+                <button className="version" onClick={() => openVersion(v)}>
+                  <span className="name">{v.name}</span>
+                  <span className="meta">{v.score !== null ? `${v.score}% · ` : ''}{new Date(v.savedAt).toLocaleDateString()}</span>
+                </button>
+                <button className="icon" title="Delete" aria-label={`Delete ${v.name}`} onClick={() => deleteVersion(v.id)}>×</button>
+              </li>
+            ))}
+          </ul>
+          <p className="muted small">Saved in this browser only. Clearing your browser data removes them.</p>
+        </div>
+      )}
 
       <main className="grid">
         <section className="col">
@@ -91,14 +194,41 @@ export default function App() {
           )}
 
           <div className="field">
-            <label htmlFor="resume">2. Paste your resume</label>
+            <div className="label-row">
+              <label htmlFor="resume">2. Paste or upload your resume</label>
+              <button className="btn small" onClick={() => fileInput.current?.click()} disabled={upload.state === 'reading'}>
+                {upload.state === 'reading' ? 'Reading…' : 'Upload PDF or Word'}
+              </button>
+              <input
+                ref={fileInput}
+                type="file"
+                accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                hidden
+                onChange={e => onFile(e.target.files?.[0])}
+              />
+            </div>
+            {upload.msg && <p className={`note ${upload.state === 'error' ? 'error' : ''}`}>{upload.msg}</p>}
             <textarea
               id="resume"
+              className="resume"
               value={resume}
               onChange={e => setResume(e.target.value)}
-              placeholder="Paste your resume text. The score updates as you edit."
+              placeholder="Paste your resume text, or upload the file. The score updates as you edit."
             />
           </div>
+
+          {result && (
+            <div className="save-row">
+              <input
+                value={versionName}
+                onChange={e => setVersionName(e.target.value)}
+                placeholder={`Name, e.g. ${guessJobTitle(jd)}`}
+                aria-label="Version name"
+              />
+              <button className="btn" onClick={saveVersion}>{activeVersion ? 'Update version' : 'Save as version'}</button>
+              {savedNote && <span className="saved-note">{savedNote}</span>}
+            </div>
+          )}
         </section>
 
         <section className="col">
@@ -126,8 +256,16 @@ export default function App() {
                   <p className="muted">None. Nice work.</p>
                 ) : (
                   <>
-                    <p className="muted">Add these only if you really have the skill. ★ = listed in the requirements.</p>
-                    <TermList terms={result.missing} kind="missing" />
+                    <p className="muted">Click one to see where it fits. ★ = listed in the requirements.</p>
+                    <TermList terms={result.missing} kind="missing" selected={selected} onSelect={n => setSelected(selected === n ? null : n)} />
+                    {selectedTerm && (
+                      <TailorPanel
+                        term={selectedTerm}
+                        context={mentions(keptLines, selectedTerm)}
+                        onAdd={() => { setResume(r => addToSkills(r, selectedTerm.name)); setSelected(null); }}
+                        onClose={() => setSelected(null)}
+                      />
+                    )}
                   </>
                 )}
               </div>
@@ -165,6 +303,31 @@ export default function App() {
   );
 }
 
+function TailorPanel({ term, context, onAdd, onClose }: { term: Term; context: string[]; onAdd: () => void; onClose: () => void }) {
+  const fit = whereItFits(term);
+  return (
+    <div className="tailor">
+      <div className="tailor-head">
+        <strong>{term.name}</strong>
+        {term.inRequirements && <span className="req">In the requirements</span>}
+        <button className="icon" onClick={onClose} aria-label="Close">×</button>
+      </div>
+      {context.length > 0 && (
+        <div className="context">
+          <span className="label">The posting says</span>
+          {context.map((c, i) => <p key={i}>“{c}”</p>)}
+        </div>
+      )}
+      <p><span className="label">Where it fits</span> {fit.place}</p>
+      <p className="muted">{fit.tip}</p>
+      <div className="tailor-actions">
+        {fit.canAddToSkills && <button className="btn" onClick={onAdd}>I have this: add to Skills</button>}
+        <span className="muted small">Only add skills you really have. Interviewers will ask.</span>
+      </div>
+    </div>
+  );
+}
+
 function sectionKey(s: Section): string {
   return `${s.heading.toLowerCase()}|${s.lines[0] ?? ''}`;
 }
@@ -178,7 +341,12 @@ function verdict(score: number): string {
 
 const GROUP_ORDER = ['Tools & tech', 'Methods', 'Business', 'Certifications', 'Soft skills', 'Keyword'];
 
-function TermList({ terms, kind }: { terms: Term[]; kind: 'missing' | 'matched' }) {
+function TermList({ terms, kind, selected, onSelect }: {
+  terms: Term[];
+  kind: 'missing' | 'matched';
+  selected?: string | null;
+  onSelect?: (name: string) => void;
+}) {
   const groups = GROUP_ORDER.map(g => ({ g, items: terms.filter(t => t.group === g) })).filter(x => x.items.length);
   return (
     <div className="groups">
@@ -186,12 +354,24 @@ function TermList({ terms, kind }: { terms: Term[]; kind: 'missing' | 'matched' 
         <div key={g} className="group">
           <span className="group-name">{g === 'Keyword' ? 'Other keywords' : g}</span>
           <div>
-            {items.map(t => (
-              <span key={t.name} className={`pill ${kind}`} title={`In posting ${t.jdCount}× · in resume ${t.resumeCount}×`}>
-                {t.inRequirements && <span className="star">★</span>}
-                {t.name}
-              </span>
-            ))}
+            {items.map(t =>
+              onSelect ? (
+                <button
+                  key={t.name}
+                  className={`pill ${kind} clickable ${selected === t.name ? 'selected' : ''}`}
+                  onClick={() => onSelect(t.name)}
+                  title={`In posting ${t.jdCount}×`}
+                >
+                  {t.inRequirements && <span className="star">★</span>}
+                  {t.name}
+                </button>
+              ) : (
+                <span key={t.name} className={`pill ${kind}`} title={`In posting ${t.jdCount}× · in resume ${t.resumeCount}×`}>
+                  {t.inRequirements && <span className="star">★</span>}
+                  {t.name}
+                </span>
+              ),
+            )}
           </div>
         </div>
       ))}

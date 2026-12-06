@@ -11,6 +11,7 @@ export interface Term {
   jdCount: number;
   resumeCount: number;
   weight: number;
+  aliases: string[]; // spellings searched for, used to show where a term appears
 }
 
 export interface MatchResult {
@@ -140,14 +141,16 @@ export function match(clean: CleanResult, resume: string): MatchResult {
     const inReq = reqRaw ? skillCount(reqRaw, reqNorm, skill) > 0 : false;
     const resumeCount = skillCount(resume, resNorm, skill);
     const weight = (inReq ? 3 : 2) + Math.min(jdCount - 1, 2) * 0.5;
-    terms.push({ name: skill.name, group: skill.group, inRequirements: inReq, jdCount, resumeCount, weight });
+    terms.push({ name: skill.name, group: skill.group, inRequirements: inReq, jdCount, resumeCount, weight, aliases: skill.caseSensitive
+        ? [...skill.aliases.filter(a => a !== skill.name.toLowerCase()), ...skill.caseSensitive]
+        : skill.aliases });
   }
 
   for (const { term, count } of extraKeywords(jdNorm, aliasSet)) {
     const inReq = reqNorm ? countPhrase(reqNorm, term) > 0 : false;
     const resumeCount = countPhrase(resNorm, term);
     const weight = 1 + Math.min(count - 2, 2) * 0.25;
-    terms.push({ name: term, group: 'Keyword', inRequirements: inReq, jdCount: count, resumeCount, weight });
+    terms.push({ name: term, group: 'Keyword', inRequirements: inReq, jdCount: count, resumeCount, weight, aliases: [term] });
   }
 
   const total = terms.reduce((a, t) => a + t.weight, 0);
@@ -177,4 +180,18 @@ export function match(clean: CleanResult, resume: string): MatchResult {
   }
 
   return { score, matched, missing, overused, weakPhrases, years };
+}
+
+// Lines of the posting that mention a term, so the user sees the context before adding it.
+export function mentions(lines: string[], term: Term): string[] {
+  const out: string[] = [];
+  for (const line of lines) {
+    const n = norm(line);
+    const hit = term.aliases.some(a =>
+      /[A-Z]/.test(a) ? countExact(line, a) > 0 : countPhrase(n, a) > 0, // uppercase = exact-case spelling
+    );
+    if (hit) out.push(line.replace(/^\s*([•\-*–·▪●◦]|\d+[.)])\s*/, '').trim());
+    if (out.length >= 3) break;
+  }
+  return out;
 }
