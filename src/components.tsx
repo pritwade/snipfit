@@ -183,3 +183,18 @@ function ReqGroup({ title, items, onPick }: { title: string; items: Requirement[
     </div>
   );
 }
+
+// "Started at 52% · now 81% (+29)". Shown once the score has moved from where it started.
+export function Progress({ before, after, onShare }: { before: number | null; after: number; onShare?: () => void }) {
+  if (before === null || before === after) return null;
+  const diff = after - before;
+  return (
+    <div className={`progress ${diff > 0 ? 'up' : 'down'}`}>
+      <span>Started at {before}%</span>
+      <span aria-hidden="true">→</span>
+      <strong>now {after}%</strong>
+      <span className="delta">{diff > 0 ? '+' : ''}{diff}</span>
+      {onShare && diff >= 5 && <button className="link small share-link" onClick={onShare}>Share your progress</button>}
+    </div>
+  );
+}

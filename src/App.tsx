@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cleanJD, type Section } from './lib/cleanJD';
 import { match, mentions, type Term } from './lib/match';
-import { RequirementsCard, ScoreRing, TailorPanel, TermList, resumeTitle, verdict, wordCount } from './components';
+import { Progress, RequirementsCard, ScoreRing, TailorPanel, TermList, resumeTitle, verdict, wordCount } from './components';
+import Welcome from './Welcome';
+import ShareCard from './ShareCard';
 import { buildChecklist } from './lib/requirements';
 import EditPage from './EditPage';
 import LinksCard from './LinksCard';
@@ -35,6 +37,9 @@ export default function App() {
   const [lastAdded, setLastAdded] = useState<string[]>([]);
   const [undoStack, setUndoStack] = useState<{ resume: string; added: string[] }[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
+  // Score when this resume was first matched to this job, before any tailoring.
+  const [baseline, setBaseline] = useState<number | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
 
   // Pages: results (#/), the editor (#/edit) and My applications (#/applications). The hash keeps Back working.
   const [route, setRoute] = useState<Route>(readRoute);
@@ -68,10 +73,16 @@ export default function App() {
   const active = apps.find(a => a.id === activeId) ?? null;
   const jobTitle = active ? appTitle(active) : [guessJobTitle(jd), guessCompany(jd)].filter(Boolean).join(' at ');
 
+  useEffect(() => {
+    if (result && baseline === null) setBaseline(result.score);
+    if (!result && baseline !== null) setBaseline(null);
+  }, [result, baseline]);
+
   const toggle = (s: Section) => setOverrides(o => ({ ...o, [sectionKey(s)]: !s.keep }));
   const flash = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 4000); };
 
   const resetJobState = () => {
+    setBaseline(null);
     setOverrides({});
     setSelected(null);
     setLastAdded([]);
@@ -97,6 +108,7 @@ export default function App() {
       setEditing(false);
       setLastAdded([]);
       setUndoStack([]);
+      setBaseline(null);
       setUpload({ state: 'done' });
     } catch (e) {
       setUpload({ state: 'error', msg: e instanceof Error ? e.message : 'Could not read that file.' });
@@ -124,6 +136,7 @@ export default function App() {
       resume,
       jd,
       score: result?.score ?? null,
+      startScore: baseline,
       updatedAt: now,
     } as Application;
     persist([app, ...apps.filter(a => a.id !== app.id)]);
@@ -181,6 +194,7 @@ export default function App() {
     setEditing(false);
     setFileName('');
     resetJobState();
+    setBaseline(a.startScore ?? a.score);
     go('edit');
   };
 
@@ -213,6 +227,9 @@ export default function App() {
   const closeSave = useCallback(() => setSaveOpen(false), []);
   const dialog = saveOpen && <SaveDialog initial={saveInitial} isUpdate={!!active} onSave={saveApplication} onClose={closeSave} />;
   const toastEl = toast && <div className="toast" role="status">{toast}</div>;
+  const share = shareOpen && result && baseline !== null && (
+    <ShareCard before={baseline} after={result.score} role={active?.position || guessJobTitle(jd)} onClose={() => setShareOpen(false)} />
+  );
 
   if (route === 'edit' && result) {
     return (
@@ -231,8 +248,11 @@ export default function App() {
           onBack={() => go('home')}
           onSave={() => setSaveOpen(true)}
           isSaved={!!active}
+          startScore={baseline}
+          onShare={() => setShareOpen(true)}
         />
         {dialog}
+        {share}
         {toastEl}
       </>
     );
@@ -257,6 +277,14 @@ export default function App() {
           Runs in your browser. Nothing is uploaded.
         </button>
       </header>
+
+      {route === 'home' && !jd.trim() && !resume.trim() && (
+        <Welcome
+          onSample={loadSample}
+          onFile={f => onFile(f)}
+          onPaste={() => document.getElementById('jd')?.focus()}
+        />
+      )}
 
       {route === 'privacy' ? (
         <PrivacyPage onDeleteAll={deleteEverything} />
@@ -289,7 +317,7 @@ export default function App() {
               <textarea
                 id="jd"
                 value={jd}
-                onChange={e => { setJd(e.target.value); setOverrides({}); }}
+                onChange={e => { setJd(e.target.value); setOverrides({}); setBaseline(null); }}
                 placeholder="Paste the whole posting. Snipfit removes the company blurb, benefits and legal text for you."
               />
             </div>
@@ -327,7 +355,14 @@ export default function App() {
               </details>
             )}
 
-            <div className="field">
+            <div
+              className="field"
+              onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
+              onDrop={e => {
+                const f = e.dataTransfer.files?.[0];
+                if (f) { e.preventDefault(); onFile(f); }
+              }}
+            >
               <div className="label-row">
                 <label htmlFor="resume">2. {resume.trim() ? 'Your resume' : 'Upload or paste your resume'}</label>
                 <button className={`btn small ${resume.trim() ? 'ghost' : ''}`} onClick={() => fileInput.current?.click()} disabled={upload.state === 'reading'}>
@@ -360,7 +395,7 @@ export default function App() {
                     id="resume"
                     className="resume"
                     value={resume}
-                    onChange={e => { setResume(e.target.value); if (!editing) setEditing(true); }}
+                    onChange={e => { setResume(e.target.value); setBaseline(null); if (!editing) setEditing(true); }}
                     placeholder="Upload your resume file, or paste the text here. The score updates as you edit."
                     autoFocus={editing}
                   />
@@ -392,6 +427,7 @@ export default function App() {
                     <p className="muted">
                       {result.matched.length} of {result.matched.length + result.missing.length} keywords found. Keywords from the requirements count more.
                     </p>
+                    <Progress before={baseline} after={result.score} onShare={() => setShareOpen(true)} />
                   </div>
                   <button className={`btn ${active ? 'ghost' : ''} save-btn`} onClick={() => setSaveOpen(true)}>
                     {active ? 'Saved · Update' : 'Save application'}
@@ -451,6 +487,7 @@ export default function App() {
         {' · '}<button className="link small" onClick={() => go('privacy')}>Privacy</button>
       </footer>
       {dialog}
+      {share}
       {toastEl}
     </div>
   );

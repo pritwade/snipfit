@@ -94,7 +94,11 @@ export default function TrackerPage({ apps, activeId, onUpdate, onDelete, onOpen
                   {a.postingUrl && <a className="small" href={a.postingUrl} target="_blank" rel="noopener noreferrer">Posting ↗</a>}
                 </div>
                 <div className="app-meta">
-                  {a.score !== null && <span className={`score-chip ${a.score >= 70 ? 'good' : a.score >= 45 ? 'ok' : 'low'}`}>{a.score}% match</span>}
+                  {a.score !== null && (
+                    <span className={`score-chip ${a.score >= 70 ? 'good' : a.score >= 45 ? 'ok' : 'low'}`}>
+                      {a.startScore !== null && a.startScore !== undefined && a.startScore !== a.score ? `${a.startScore}% → ` : ''}{a.score}% match
+                    </span>
+                  )}
                   <select
                     className={`status-select ${a.status}`}
                     value={a.status}

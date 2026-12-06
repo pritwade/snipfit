@@ -82,6 +82,7 @@ function clean(x: unknown): Application | null {
     resume: a.resume,
     jd: str(a.jd),
     score: num(a.score),
+    startScore: num(a.startScore),
     createdAt: num(a.createdAt) ?? now,
     updatedAt: num(a.updatedAt) ?? now,
   };

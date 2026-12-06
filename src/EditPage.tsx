@@ -24,6 +24,8 @@ interface Props {
   onBack: () => void;
   onSave: () => void;
   isSaved: boolean;
+  startScore: number | null;
+  onShare: () => void;
 }
 
 type DocTab = 'page' | 'text' | 'pdf';
@@ -55,7 +57,15 @@ export default function EditPage(p: Props) {
         </div>
         <div className="edit-score">
           <ScoreRing score={p.result.score} size={52} />
-          <span className="small">{verdict(p.result.score)}</span>
+          <div className="edit-score-text">
+            <span className="small">{verdict(p.result.score)}</span>
+            {p.startScore !== null && p.startScore !== p.result.score && (
+              <span className={`small delta-line ${p.result.score > p.startScore ? 'up' : 'down'}`}>
+                {p.result.score > p.startScore ? '+' : ''}{p.result.score - p.startScore} since you started ({p.startScore}%)
+                {p.result.score - p.startScore >= 5 && <> · <button className="link small" onClick={p.onShare}>Share</button></>}
+              </span>
+            )}
+          </div>
         </div>
         <button className={`btn ${p.isSaved ? 'ghost' : ''}`} onClick={p.onSave}>{p.isSaved ? 'Saved · Update' : 'Save application'}</button>
       </header>

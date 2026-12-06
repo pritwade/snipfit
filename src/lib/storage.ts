@@ -28,6 +28,7 @@ export interface Application {
   resume: string; // the tailored resume for this job
   jd: string;
   score: number | null;
+  startScore: number | null; // match before tailoring, for the "52% → 81%" view
   createdAt: number;
   updatedAt: number;
 }
@@ -69,6 +70,7 @@ export function migrateVersion(v: { id: string; name?: string; resume: string; j
     resume: v.resume,
     jd: v.jd,
     score: v.score,
+    startScore: null,
     createdAt: v.savedAt,
     updatedAt: v.savedAt,
   };
