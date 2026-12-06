@@ -111,3 +111,12 @@ export function needsFollowUp(a: Application, now = Date.now(), days = 10): numb
   const waited = Math.floor((now - a.appliedAt) / 86_400_000);
   return waited >= days ? waited : null;
 }
+
+// Removes everything Snipfit keeps in this browser (all keys start with "snipfit.").
+export function deleteAllData(): void {
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('snipfit.')) localStorage.removeItem(k);
+  } catch {
+    // Storage may be blocked; nothing to delete then.
+  }
+}

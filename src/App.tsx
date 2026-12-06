@@ -7,14 +7,15 @@ import EditPage from './EditPage';
 import LinksCard from './LinksCard';
 import SaveDialog, { type SaveFields } from './SaveDialog';
 import TrackerPage from './TrackerPage';
+import PrivacyPage from './PrivacyPage';
 import { SAMPLE_JD, SAMPLE_RESUME } from './lib/samples';
 import { readResumeFile } from './lib/importResume';
 import { addToSkills, guessCompany, guessJobTitle } from './lib/tailor';
 import { backupFileName, makeBackup, readBackup } from './lib/backup';
 import { loadStyle, saveStyle } from './lib/style';
-import { appTitle, loadApplications, loadDraft, newId, saveApplications, saveDraft, type Application } from './lib/storage';
+import { appTitle, deleteAllData, loadApplications, loadDraft, newId, saveApplications, saveDraft, type Application } from './lib/storage';
 
-type Route = 'home' | 'edit' | 'tracker';
+type Route = 'home' | 'edit' | 'tracker' | 'privacy';
 
 export default function App() {
   const draft = useMemo(loadDraft, []);
@@ -42,7 +43,9 @@ export default function App() {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
-  const go = (r: Route) => { window.location.hash = r === 'home' ? '#/' : r === 'edit' ? '#/edit' : '#/applications'; };
+  const go = (r: Route) => {
+    window.location.hash = { home: '#/', edit: '#/edit', tracker: '#/applications', privacy: '#/privacy' }[r];
+  };
 
   // Keep the current text in this browser so a refresh doesn't lose it.
   useEffect(() => {
@@ -154,6 +157,16 @@ export default function App() {
     }
   };
 
+  const deleteEverything = () => {
+    deleteAllData();
+    setApps([]);
+    setActiveId(null);
+    setJd('');
+    setResume('');
+    setFileName('');
+    resetJobState();
+  };
+
   const updateApp = (a: Application) => persist(apps.map(x => (x.id === a.id ? a : x)));
 
   const deleteApp = (id: string) => {
@@ -234,16 +247,20 @@ export default function App() {
         <div className="brand">
           <span className="logo">snip<b>fit</b></span>
           <nav className="nav" aria-label="Main">
-            <button className={route !== 'tracker' ? 'on' : ''} onClick={() => go('home')}>Match</button>
+            <button className={route === 'home' ? 'on' : ''} onClick={() => go('home')}>Match</button>
             <button className={route === 'tracker' ? 'on' : ''} onClick={() => go('tracker')}>
               My applications {apps.length > 0 && <span className="count">{apps.length}</span>}
             </button>
           </nav>
         </div>
-        <span className="privacy">Runs in your browser. Nothing is uploaded.</span>
+        <button className="privacy" onClick={() => go('privacy')} title="How Snipfit keeps your resume private">
+          Runs in your browser. Nothing is uploaded.
+        </button>
       </header>
 
-      {route === 'tracker' ? (
+      {route === 'privacy' ? (
+        <PrivacyPage onDeleteAll={deleteEverything} />
+      ) : route === 'tracker' ? (
         <TrackerPage
           apps={apps}
           activeId={activeId}
@@ -429,7 +446,10 @@ export default function App() {
         </main>
       )}
 
-      <footer className="foot">Snipfit checks keyword and skill matches. No tool can see exactly how an employer's ATS ranks resumes.</footer>
+      <footer className="foot">
+        Snipfit checks keyword and skill matches. No tool can see exactly how an employer's ATS ranks resumes.
+        {' · '}<button className="link small" onClick={() => go('privacy')}>Privacy</button>
+      </footer>
       {dialog}
       {toastEl}
     </div>
@@ -439,6 +459,7 @@ export default function App() {
 function readRoute(): Route {
   const h = window.location.hash;
   if (h.startsWith('#/edit')) return 'edit';
+  if (h.startsWith('#/privacy')) return 'privacy';
   if (h.startsWith('#/applications')) return 'tracker';
   return 'home';
 }

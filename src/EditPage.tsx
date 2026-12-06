@@ -168,6 +168,7 @@ export default function EditPage(p: Props) {
           {tab === 'pdf' && <ResumePreview resume={p.resume} jobTitle={p.jobTitle} style={style} showDownloads={false} />}
         </section>
       </main>
+      <footer className="foot"><a className="link small" href="#/privacy">Privacy: your resume never leaves this device</a></footer>
     </div>
   );
 }

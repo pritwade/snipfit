@@ -483,3 +483,19 @@ details.more h4 { font-size: 13px; margin: 14px 0 6px; color: var(--muted); text
 .tracker-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .backup-hint { margin: -6px 0 0; }
 .empty-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+
+/* Privacy page */
+button.privacy { border: none; font: inherit; font-size: 13px; cursor: pointer; }
+button.privacy:hover { text-decoration: underline; }
+.privacy-page { max-width: 720px; margin: 10px auto 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 28px 32px; line-height: 1.6; }
+.privacy-page h2 { margin: 0 0 10px; font-size: 24px; }
+.privacy-page .lead { font-size: 16px; color: #33332f; }
+.privacy-page section { margin-top: 22px; }
+.privacy-page h3 { font-size: 16px; margin: 0 0 6px; }
+.privacy-page ul, .privacy-page ol { margin: 6px 0 0; padding-left: 20px; }
+.privacy-page li { margin-bottom: 4px; }
+.privacy-page p { margin: 6px 0; }
+.danger-zone { border: 1px solid #eccac4; background: #fcf4f2; border-radius: 10px; padding: 14px 16px; }
+.danger-btn { background: var(--bad); }
+.deleted-note { color: var(--good); font-weight: 600; }
+.foot .link { font-size: 12px; }
