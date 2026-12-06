@@ -26,3 +26,30 @@ describe('guessJobTitle', () => {
     expect(guessJobTitle('Data Analyst · Northwind\nToronto')).toBe('Data Analyst');
   });
 });
+
+describe('addToSkills with categories', () => {
+  const r = [
+    'Technical Skills',
+    '• Data Analytics & SQL: Advanced SQL, Window Functions',
+    '• Data Engineering & Platforms: Databricks, DuckDB',
+    '• Business & Professional Skills: Stakeholder Communication, Agile Methodology',
+    'Education',
+    'Humber Polytechnic',
+  ].join('\n');
+
+  it('puts a tool on the platforms line', () => {
+    expect(addToSkills(r, 'Snowflake', 'Tools & tech')).toContain('• Data Engineering & Platforms: Databricks, DuckDB, Snowflake');
+  });
+
+  it('puts a method on the analytics line', () => {
+    expect(addToSkills(r, 'A/B Testing', 'Methods')).toContain('• Data Analytics & SQL: Advanced SQL, Window Functions, A/B Testing');
+  });
+
+  it('puts a business skill on the business line', () => {
+    expect(addToSkills(r, 'Requirements Gathering', 'Business')).toContain('Agile Methodology, Requirements Gathering');
+  });
+
+  it('leaves the next section alone', () => {
+    expect(addToSkills(r, 'Snowflake', 'Tools & tech')).toContain('Education\nHumber Polytechnic');
+  });
+});

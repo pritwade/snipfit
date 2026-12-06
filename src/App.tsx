@@ -262,7 +262,7 @@ export default function App() {
                       <TailorPanel
                         term={selectedTerm}
                         context={mentions(keptLines, selectedTerm)}
-                        onAdd={() => { setResume(r => addToSkills(r, selectedTerm.name)); setSelected(null); }}
+                        onAdd={() => { setResume(r => addToSkills(r, selectedTerm.name, selectedTerm.group)); setSelected(null); }}
                         onClose={() => setSelected(null)}
                       />
                     )}

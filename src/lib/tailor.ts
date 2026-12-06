@@ -3,10 +3,22 @@ import type { Term } from './match';
 
 const SKILLS_HEADING = /^\s*(technical\s+|core\s+|key\s+)?(skills|competencies|tools|technologies|tech stack)\b\s*[:|-]?\s*(.*)$/i;
 
-// Adds a term to the resume's Skills line. Returns the new resume text.
-// Finds a "Skills" heading; adds to the text on that line, or the first line under it.
-// With no Skills section, adds one at the end.
-export function addToSkills(resume: string, term: string): string {
+// Which category line a term belongs on, when the Skills section is split into "Category: items" lines.
+const CATEGORY_HINTS: Record<string, RegExp> = {
+  'Tools & tech': /engineering|platform|tool|technolog|programming|software|cloud|stack|languages|database/i,
+  Methods: /analytic|analysis|data|statistic|modell?ing|machine learning|\bai\b/i,
+  Business: /business|professional|management|soft|process/i,
+  'Soft skills': /professional|soft|interpersonal|business/i,
+  Certifications: /certif/i,
+};
+
+const CATEGORY_LINE = /^\s*(?:[•\-*–·▪●◦]\s*)?([A-Za-z][A-Za-z &/+-]{1,40}):\s*\S/;
+
+// Adds a term to the resume's Skills section. Returns the new resume text.
+// "Skills: a, b" on one line → appended there. A Skills heading with "Category: items" lines under it →
+// appended to the category that fits the term's group. A heading with a plain list under it → appended
+// to that list. No Skills section → one is added at the end.
+export function addToSkills(resume: string, term: string, group?: string): string {
   const lines = resume.split('\n');
   const idx = lines.findIndex(l => SKILLS_HEADING.test(l) && l.trim().split(/\s+/).length <= 40);
 
@@ -21,14 +33,28 @@ export function addToSkills(resume: string, term: string): string {
     return lines.join('\n');
   }
 
-  // Heading on its own line: add to the first non-empty line below it.
+  // Lines that belong to the Skills section: until a blank line followed by a heading, or the next heading.
+  const body: number[] = [];
   for (let i = idx + 1; i < lines.length; i++) {
-    if (!lines[i].trim()) continue;
-    if (/^\s*[A-Z][A-Za-z &]{2,30}:?\s*$/.test(lines[i]) && i > idx + 1) break; // reached the next heading
-    lines[i] = appendItem(lines[i], term);
+    const l = lines[i];
+    if (!l.trim()) { if (body.length) break; continue; }
+    const isBullet = /^\s*[•\-*–·▪●◦]/.test(l);
+    if (!isBullet && !CATEGORY_LINE.test(l) && body.length && /^[A-Z][A-Za-z &]{2,40}$/.test(l.trim())) break; // next heading
+    body.push(i);
+  }
+  if (!body.length) {
+    lines.splice(idx + 1, 0, term);
     return lines.join('\n');
   }
-  lines.splice(idx + 1, 0, term);
+
+  const categories = body.filter(i => CATEGORY_LINE.test(lines[i]));
+  let target = body[0];
+  if (categories.length) {
+    const hint = group ? CATEGORY_HINTS[group] : undefined;
+    const byName = hint ? categories.find(i => hint.test(lines[i].match(CATEGORY_LINE)![1])) : undefined;
+    target = byName ?? categories[0];
+  }
+  lines[target] = appendItem(lines[target], term);
   return lines.join('\n');
 }
 

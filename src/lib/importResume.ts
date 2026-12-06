@@ -30,7 +30,7 @@ async function readPdf(data: ArrayBuffer): Promise<string> {
     }
     pages.push(text);
   }
-  const text = tidy(pages.join('\n'));
+  const text = unwrap(tidy(pages.join('\n')));
   if (text.replace(/\s/g, '').length < 50) {
     throw new Error('This PDF has almost no text. It may be a scanned image. Try the Word version, or paste the text.');
   }
@@ -42,6 +42,46 @@ async function readDocx(data: ArrayBuffer): Promise<string> {
   const { value } = await mammoth.extractRawText({ arrayBuffer: data });
   // Word puts a blank line after every paragraph; drop those so the text reads like the resume.
   return tidy(value.replace(/\n\n/g, '\n'));
+}
+
+const BULLET = /^\s*([•\-*–·▪●◦]|\d+[.)])\s+/;
+
+// PDFs break every line at the page edge, so one bullet arrives as 2-3 lines.
+// Join a line onto the one before it when the one before ran to (nearly) full width,
+// or ended mid-sentence, unless the new line starts a bullet or looks like a heading.
+export function unwrap(text: string): string {
+  const lines = text.split('\n');
+  const lengths = lines.map(l => l.trim().length).filter(n => n > 0).sort((a, b) => a - b);
+  const fullWidth = lengths.length ? lengths[Math.floor(lengths.length * 0.9)] : 0;
+
+  const out: string[] = [];
+  let lastRawLen = 0; // length of the previous line as it was in the PDF, before joining
+  for (const raw of lines) {
+    const line = raw.trim();
+    const prev = out.length ? out[out.length - 1] : '';
+    let join = false;
+    if (line && prev && !BULLET.test(line)) {
+      // Strong signs the sentence continues: the line before ended mid-phrase, or this one starts lowercase.
+      const strong = /^[a-z(]/.test(line) || /[,\-–&/]$|\b(and|or|of|the|to|for|with|in|across|by)$/i.test(prev);
+      // Weak sign: the line before ran to full width. Not for headings or "Company | Role | Dates" lines.
+      const weak = lastRawLen >= fullWidth * 0.75 && !/[.:!?]$/.test(prev) && !looksLikeHeading(line) && (line.match(/\|/g) ?? []).length < 2;
+      join = strong || weak;
+    }
+    if (join) {
+      out[out.length - 1] = /[a-z]-$/i.test(prev) ? prev + line : `${prev} ${line}`;
+    } else {
+      out.push(line);
+    }
+    lastRawLen = line.length;
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+function looksLikeHeading(line: string): boolean {
+  const words = line.split(/\s+/);
+  if (words.length > 5 || /[.,:;]$/.test(line)) return false;
+  if (line === line.toUpperCase() && /[A-Z]/.test(line)) return true;
+  return words.every(w => /^[A-Z&]/.test(w) || ['and', 'of', '&'].includes(w));
 }
 
 function tidy(text: string): string {

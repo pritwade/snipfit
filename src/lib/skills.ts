@@ -22,7 +22,7 @@ export const SKILLS: Skill[] = [
   s('SQL', 'Tools & tech', ['t-sql', 'tsql', 'pl/sql', 'mysql', 'postgresql', 'postgres', 'sql server']),
   s('Python', 'Tools & tech'),
   s('R', 'Tools & tech', [], ['R', 'RStudio']),
-  s('Excel', 'Tools & tech', ['microsoft excel', 'ms excel', 'advanced excel', 'vlookup', 'xlookup', 'pivot tables', 'pivot table']),
+  s('Excel', 'Tools & tech', ['microsoft excel', 'ms excel', 'advanced excel', 'vlookup', 'xlookup', 'pivot tables', 'pivot table', 'pivottables', 'pivottable']),
   s('Power BI', 'Tools & tech', ['powerbi', 'power-bi']),
   s('DAX', 'Tools & tech'),
   s('Power Query', 'Tools & tech', ['m language']),
