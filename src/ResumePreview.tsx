@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { fileBaseName, parseResume } from './lib/resumeModel';
+import type { ResumeStyle } from './lib/style';
 
 // Live page preview. It builds the real PDF from the resume text and draws its pages,
 // so the preview is exactly what "Download PDF" gives you.
-export default function ResumePreview({ resume, jobTitle }: { resume: string; jobTitle: string }) {
+export default function ResumePreview({ resume, jobTitle, style, showDownloads = true }: { resume: string; jobTitle: string; style: ResumeStyle; showDownloads?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
   const [pages, setPages] = useState(0);
   const [width, setWidth] = useState(0);
   const [status, setStatus] = useState<'building' | 'ready' | 'error'>('building');
-  const [busy, setBusy] = useState<'' | 'pdf' | 'docx'>('');
 
   // Track the column width so pages fit it.
   useEffect(() => {
@@ -27,14 +27,14 @@ export default function ResumePreview({ resume, jobTitle }: { resume: string; jo
     const t = setTimeout(async () => {
       try {
         const { buildPdf } = await import('./lib/exportPdf');
-        const bytes = await buildPdf(parseResume(resume));
+        const bytes = await buildPdf(parseResume(resume), style);
         if (!cancelled) setPdfBytes(bytes);
       } catch {
         if (!cancelled) setStatus('error');
       }
     }, 350);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [resume]);
+  }, [resume, style]);
 
   // Draw the pages.
   useEffect(() => {
@@ -74,14 +74,34 @@ export default function ResumePreview({ resume, jobTitle }: { resume: string; jo
     return () => { cancelled = true; };
   }, [pdfBytes, width]);
 
-  const base = fileBaseName(parseResume(resume), jobTitle);
+
+  return (
+    <div className="preview">
+      <div className="preview-bar">
+        <span className="muted small">
+          {status === 'error' ? 'Preview failed. Try editing the text.' : pages ? `${pages} page${pages > 1 ? 's' : ''} · US Letter` : 'Building preview…'}
+          {pages > 2 && status !== 'error' ? ' · most recruiters prefer 1–2 pages' : ''}
+        </span>
+        {showDownloads && <DownloadButtons resume={resume} jobTitle={jobTitle} style={style} />}
+      </div>
+      <div ref={box} className={`preview-pages ${status === 'building' ? 'updating' : ''}`}>
+        <div className="pages" />
+      </div>
+      <p className="muted small">One column, real text, standard fonts: the layout ATS systems read best.</p>
+    </div>
+  );
+}
+
+export function DownloadButtons({ resume, jobTitle, style }: { resume: string; jobTitle: string; style: ResumeStyle }) {
+  const [busy, setBusy] = useState<'' | 'pdf' | 'docx'>('');
+  const base = () => fileBaseName(parseResume(resume), jobTitle);
 
   const downloadPdf = async () => {
     setBusy('pdf');
     try {
       const { buildPdf } = await import('./lib/exportPdf');
-      const bytes = await buildPdf(parseResume(resume));
-      save(new Blob([bytes.slice().buffer as ArrayBuffer], { type: 'application/pdf' }), `${base}.pdf`);
+      const bytes = await buildPdf(parseResume(resume), style);
+      save(new Blob([bytes.slice().buffer as ArrayBuffer], { type: 'application/pdf' }), `${base()}.pdf`);
     } finally {
       setBusy('');
     }
@@ -91,28 +111,16 @@ export default function ResumePreview({ resume, jobTitle }: { resume: string; jo
     setBusy('docx');
     try {
       const { buildDocx } = await import('./lib/exportDocx');
-      save(await buildDocx(parseResume(resume)), `${base}.docx`);
+      save(await buildDocx(parseResume(resume), style), `${base()}.docx`);
     } finally {
       setBusy('');
     }
   };
 
   return (
-    <div className="preview">
-      <div className="preview-bar">
-        <span className="muted small">
-          {status === 'error' ? 'Preview failed. Try editing the text.' : pages ? `${pages} page${pages > 1 ? 's' : ''} · US Letter` : 'Building preview…'}
-          {pages > 2 && status !== 'error' ? ' · most recruiters prefer 1–2 pages' : ''}
-        </span>
-        <div className="preview-actions">
-          <button className="btn" onClick={downloadPdf} disabled={!!busy}>{busy === 'pdf' ? 'Preparing…' : 'Download PDF'}</button>
-          <button className="btn ghost" onClick={downloadDocx} disabled={!!busy}>{busy === 'docx' ? 'Preparing…' : 'Download Word'}</button>
-        </div>
-      </div>
-      <div ref={box} className={`preview-pages ${status === 'building' ? 'updating' : ''}`}>
-        <div className="pages" />
-      </div>
-      <p className="muted small">One column, real text, standard fonts: the layout ATS systems read best.</p>
+    <div className="preview-actions">
+      <button className="btn" onClick={downloadPdf} disabled={!!busy}>{busy === 'pdf' ? 'Preparing…' : 'Download PDF'}</button>
+      <button className="btn ghost" onClick={downloadDocx} disabled={!!busy}>{busy === 'docx' ? 'Preparing…' : 'Download Word'}</button>
     </div>
   );
 }

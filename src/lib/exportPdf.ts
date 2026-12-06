@@ -2,27 +2,30 @@
 // standard fonts, no images or tables. The editor's preview renders this same file.
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import type { ResumeDoc } from './resumeModel';
+import { DEFAULT_STYLE, GAP_FACTOR, LINE_FACTOR, MARGIN_PT, type ResumeStyle } from './style';
 
 const PAGE_W = 612; // US Letter, points
 const PAGE_H = 792;
-const MX = 50; // side margins
-const MY = 46; // top and bottom margins
-const TEXT_W = PAGE_W - 2 * MX;
-
-const SIZE = { name: 18, contact: 9.5, heading: 11, body: 10.5 };
-const LEAD = 13.6; // line height for body text
 const INK = rgb(0.1, 0.1, 0.1);
 const SOFT = rgb(0.3, 0.3, 0.3);
 
 interface Run { text: string; bold: boolean }
 
-export async function buildPdf(doc: ResumeDoc): Promise<Uint8Array> {
+export async function buildPdf(doc: ResumeDoc, style: ResumeStyle = DEFAULT_STYLE): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`${doc.name} Resume`);
   pdf.setAuthor(doc.name);
   pdf.setCreator('Snipfit');
-  const regular = await pdf.embedFont(StandardFonts.Helvetica);
-  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const serif = style.font === 'serif';
+  const regular = await pdf.embedFont(serif ? StandardFonts.TimesRoman : StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(serif ? StandardFonts.TimesRomanBold : StandardFonts.HelveticaBold);
+
+  const { x: MX, y: MY } = MARGIN_PT[style.margin];
+  const TEXT_W = PAGE_W - 2 * MX;
+  const body = style.size;
+  const SIZE = { name: Math.round(body * 1.72 * 2) / 2, contact: body - 1, heading: body + 0.5, body };
+  const LEAD = body * LINE_FACTOR[style.spacing];
+  const G = GAP_FACTOR[style.spacing];
   const safe = makeSanitizer(regular);
 
   let page: PDFPage = pdf.addPage([PAGE_W, PAGE_H]);
@@ -36,32 +39,32 @@ export async function buildPdf(doc: ResumeDoc): Promise<Uint8Array> {
     const t = safe(doc.name);
     const w = bold.widthOfTextAtSize(t, SIZE.name);
     y -= SIZE.name;
-    page.drawText(t, { x: (PAGE_W - w) / 2, y, size: SIZE.name, font: bold, color: INK });
+    page.drawText(t, { x: style.nameAlign === 'center' ? (PAGE_W - w) / 2 : MX, y, size: SIZE.name, font: bold, color: INK });
     y -= 6;
   }
   for (const c of doc.contact) {
     for (const line of wrapRuns([{ text: safe(c), bold: false }], TEXT_W, SIZE.contact, regular, bold)) {
       const w = lineWidth(line, SIZE.contact, regular, bold);
       y -= SIZE.contact + 3;
-      drawRuns(page, line, (PAGE_W - w) / 2, y, SIZE.contact, regular, bold, SOFT);
+      drawRuns(page, line, style.nameAlign === 'center' ? (PAGE_W - w) / 2 : MX, y, SIZE.contact, regular, bold, SOFT);
     }
   }
   y -= 4;
 
   for (const b of doc.blocks) {
     if (b.kind === 'heading') {
-      need(SIZE.heading + 10 + LEAD * 2); // keep a heading with at least two lines of its section
-      y -= 12 + SIZE.heading;
+      need(SIZE.heading + 10 * G + LEAD * 2); // keep a heading with at least two lines of its section
+      y -= 12 * G + SIZE.heading;
       page.drawText(safe(b.text.toUpperCase()), { x: MX, y, size: SIZE.heading, font: bold, color: INK });
       y -= 4;
-      page.drawLine({ start: { x: MX, y }, end: { x: PAGE_W - MX, y }, thickness: 0.75, color: SOFT });
+      if (style.headingRule) page.drawLine({ start: { x: MX, y }, end: { x: PAGE_W - MX, y }, thickness: 0.75, color: SOFT });
       y -= 3;
     } else if (b.kind === 'entry') {
       const right = safe(b.right);
       const rw = right ? regular.widthOfTextAtSize(right, SIZE.body) : 0;
       const lines = wrapRuns([{ text: safe(b.left), bold: true }], TEXT_W - (rw ? rw + 12 : 0), SIZE.body, regular, bold);
-      need(LEAD * lines.length + 5);
-      y -= 5;
+      need(LEAD * lines.length + 5 * G);
+      y -= 5 * G;
       lines.forEach((line, i) => {
         y -= LEAD;
         drawRuns(page, line, MX, y, SIZE.body, regular, bold, INK);
@@ -71,7 +74,7 @@ export async function buildPdf(doc: ResumeDoc): Promise<Uint8Array> {
       const runs: Run[] = b.label ? [{ text: safe(b.label) + ':', bold: true }, { text: safe(b.text), bold: false }] : [{ text: safe(b.text), bold: false }];
       const indent = b.kind === 'bullet' ? 13 : 0;
       const lines = wrapRuns(runs, TEXT_W - indent, SIZE.body, regular, bold);
-      y -= b.kind === 'bullet' ? 1.5 : 3;
+      y -= (b.kind === 'bullet' ? 1.5 : 3) * G;
       lines.forEach((line, i) => {
         need(LEAD);
         y -= LEAD;

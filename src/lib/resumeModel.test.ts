@@ -42,3 +42,27 @@ describe('parseResume', () => {
     expect(fileBaseName(doc, 'Data Analyst')).toBe('JANE_DOE_Resume_Data_Analyst');
   });
 });
+
+import { fromEditDoc, toEditDoc, toText } from './resumeModel';
+
+describe('round trip', () => {
+  it('text -> structure -> text keeps the structure', () => {
+    const doc = parseResume(TEXT);
+    const again = parseResume(toText(doc));
+    expect(again).toEqual(doc);
+  });
+
+  it('editing model keeps blocks and sections', () => {
+    const doc = parseResume(TEXT);
+    const e = toEditDoc(doc);
+    expect(e.sections.map(s => s.heading)).toEqual(['Professional Summary', 'Professional Experience', 'Technical Skills', 'EDUCATION']);
+    expect(fromEditDoc(e)).toEqual(doc);
+  });
+
+  it('moving a section changes the text order', () => {
+    const e = toEditDoc(parseResume(TEXT));
+    e.sections = [e.sections[3], ...e.sections.slice(0, 3)];
+    const text = toText(fromEditDoc(e));
+    expect(text.indexOf('EDUCATION')).toBeLessThan(text.indexOf('Professional Summary'));
+  });
+});

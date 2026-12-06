@@ -94,3 +94,60 @@ export function fileBaseName(doc: ResumeDoc, jobTitle: string): string {
   const job = clean(jobTitle).slice(0, 40);
   return [name, 'Resume', job].filter(Boolean).join('_');
 }
+
+// ---------- Editing model: sections with stable ids, and back to text ----------
+
+export type Item = Exclude<Block, { kind: 'heading' }> & { id: string };
+
+export interface EditSection {
+  id: string;
+  heading: string | null; // null = lines before the first heading
+  items: Item[];
+}
+
+export interface EditDoc {
+  name: string;
+  contact: string[];
+  sections: EditSection[];
+}
+
+let counter = 0;
+export const uid = (p: string) => `${p}${(++counter).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+export function toEditDoc(doc: ResumeDoc): EditDoc {
+  const sections: EditSection[] = [];
+  let current: EditSection = { id: uid('s'), heading: null, items: [] };
+  for (const b of doc.blocks) {
+    if (b.kind === 'heading') {
+      if (current.heading !== null || current.items.length) sections.push(current);
+      current = { id: uid('s'), heading: b.text, items: [] };
+    } else {
+      current.items.push({ ...b, id: uid('i') });
+    }
+  }
+  if (current.heading !== null || current.items.length) sections.push(current);
+  return { name: doc.name, contact: [...doc.contact], sections };
+}
+
+export function fromEditDoc(e: EditDoc): ResumeDoc {
+  const blocks: Block[] = [];
+  for (const s of e.sections) {
+    if (s.heading !== null) blocks.push({ kind: 'heading', text: s.heading });
+    for (const { id: _id, ...b } of s.items) blocks.push(b as Block);
+  }
+  return { name: e.name, contact: e.contact.filter(c => c.trim()), blocks };
+}
+
+// Writes the structure back as plain text that parseResume reads the same way.
+export function toText(doc: ResumeDoc): string {
+  const out: string[] = [doc.name, ...doc.contact];
+  for (const b of doc.blocks) {
+    switch (b.kind) {
+      case 'heading': out.push('', b.text); break;
+      case 'entry': out.push(b.right ? `${b.left} | ${b.right}` : b.left.includes('|') ? b.left : `${b.left} |`); break;
+      case 'bullet': out.push(`• ${b.label ? `${b.label}: ` : ''}${b.text}`); break;
+      case 'para': out.push(b.label ? `${b.label}: ${b.text}` : b.text); break;
+    }
+  }
+  return out.join('\n');
+}

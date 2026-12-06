@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { MatchResult, Term } from './lib/match';
 import { mentions } from './lib/match';
+import { loadStyle, saveStyle, type ResumeStyle } from './lib/style';
 import { ScoreRing, TailorPanel, TermList, verdict, wordCount } from './components';
-import ResumePreview from './ResumePreview';
+import ResumePreview, { DownloadButtons } from './ResumePreview';
+import PageEditor from './PageEditor';
+import StylePanel from './StylePanel';
 
 interface Props {
   jobTitle: string;
@@ -22,9 +25,14 @@ interface Props {
   isSavedVersion: boolean;
 }
 
-// The editing page: the resume on the left, what to fix on the right, score always in view.
+type Tab = 'page' | 'text' | 'pdf';
+
+// The editing page: what to fix on the left, the resume on the right (edit on the page, as text, or check the PDF).
 export default function EditPage(p: Props) {
   const [selected, setSelected] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>('page');
+  const [style, setStyleState] = useState<ResumeStyle>(loadStyle);
+  const setStyle = (s: ResumeStyle) => { setStyleState(s); saveStyle(s); };
   const selectedTerm = p.result.missing.find(t => t.name === selected) ?? null;
 
   useEffect(() => {
@@ -48,7 +56,7 @@ export default function EditPage(p: Props) {
       </header>
 
       <main className="edit-grid">
-        <section className="editor-pane">
+        <section className="side-col">
           <div className="card">
             <h3>To add</h3>
             {p.result.missing.length === 0 ? (
@@ -69,8 +77,15 @@ export default function EditPage(p: Props) {
                 )}
               </>
             )}
-            {p.lastAdded.length > 0 && <p className="added small">Added for this job: {p.lastAdded.join(', ')}</p>}
+            {p.lastAdded.length > 0 && (
+              <p className="added small">
+                Added for this job: {p.lastAdded.join(', ')}
+                {p.canUndo && <> · <button className="link small" onClick={p.onUndo}>Undo</button></>}
+              </p>
+            )}
           </div>
+
+          <StylePanel style={style} onChange={setStyle} />
 
           {(p.result.weakPhrases.length > 0 || p.result.overused.length > 0 || p.result.years.length > 0 || p.result.matched.length > 0) && (
             <details className="card tips">
@@ -92,21 +107,6 @@ export default function EditPage(p: Props) {
             </details>
           )}
 
-          <div className="editor-bar">
-            <span className="muted small">Resume text · {wordCount(p.resume)} words · the score and preview update as you type</span>
-            {p.canUndo && <button className="link" onClick={p.onUndo}>Undo last add</button>}
-          </div>
-          <textarea
-            className="editor"
-            value={p.resume}
-            onChange={e => p.setResume(e.target.value)}
-            spellCheck
-            aria-label="Your resume"
-          />
-          <p className="muted small format-hint">
-            Formatting: first line = your name, next line = contact details. Short lines like "Experience" or "SKILLS" become headings.
-            "Company | Role | Jan 2024 – Present" puts the dates on the right. Lines starting with • or - become bullets.
-          </p>
           <div className="save-row">
             <input
               value={p.versionName}
@@ -119,9 +119,35 @@ export default function EditPage(p: Props) {
           </div>
         </section>
 
-        <aside className="preview-pane">
-          <ResumePreview resume={p.resume} jobTitle={p.jobTitle} />
-        </aside>
+        <section className="doc-col">
+          <div className="doc-bar">
+            <div className="tabs" role="tablist" aria-label="How to edit">
+              <button role="tab" aria-selected={tab === 'page'} className={tab === 'page' ? 'on' : ''} onClick={() => setTab('page')}>Edit on page</button>
+              <button role="tab" aria-selected={tab === 'text'} className={tab === 'text' ? 'on' : ''} onClick={() => setTab('text')}>Edit text</button>
+              <button role="tab" aria-selected={tab === 'pdf'} className={tab === 'pdf' ? 'on' : ''} onClick={() => setTab('pdf')}>PDF preview</button>
+            </div>
+            <DownloadButtons resume={p.resume} jobTitle={p.jobTitle} style={style} />
+          </div>
+
+          {tab === 'page' && (
+            <>
+              <p className="muted small doc-hint">Click any text to edit it. Drag ⋮⋮ to move a section or a line. Enter adds a bullet below.</p>
+              <PageEditor resume={p.resume} onChange={p.setResume} style={style} />
+            </>
+          )}
+
+          {tab === 'text' && (
+            <>
+              <p className="muted small doc-hint">
+                {wordCount(p.resume)} words. First line = your name, next = contact details. Short lines like "Experience" become headings.
+                "Company | Role | Jan 2024 – Present" puts dates on the right. Lines starting with • or - become bullets.
+              </p>
+              <textarea className="editor" value={p.resume} onChange={e => p.setResume(e.target.value)} spellCheck aria-label="Your resume" />
+            </>
+          )}
+
+          {tab === 'pdf' && <ResumePreview resume={p.resume} jobTitle={p.jobTitle} style={style} showDownloads={false} />}
+        </section>
       </main>
     </div>
   );

@@ -1,0 +1,373 @@
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, pointerWithin, useSensor, useSensors,
+  type CollisionDetection, type DragEndEvent, type DragOverEvent, type DragStartEvent,
+} from '@dnd-kit/core';
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { fromEditDoc, parseResume, toEditDoc, toText, uid, type EditDoc, type EditSection, type Item } from './lib/resumeModel';
+import { FONT_NAMES, GAP_FACTOR, LINE_FACTOR, MARGIN_PT, type ResumeStyle } from './lib/style';
+
+// The on-page editor: click any text to change it, drag ⋮⋮ handles to reorder sections and lines.
+// Layout stays one column, so ATS systems still read it top to bottom.
+
+interface Props {
+  resume: string;
+  onChange: (text: string) => void;
+  style: ResumeStyle;
+}
+
+export default function PageEditor({ resume, onChange, style }: Props) {
+  const [doc, setDoc] = useState<EditDoc>(() => toEditDoc(parseResume(resume)));
+  const lastText = useRef(resume);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  // Rebuild only when the text changed somewhere else (added keyword, undo, Text tab).
+  useEffect(() => {
+    if (resume !== lastText.current) {
+      lastText.current = resume;
+      setDoc(toEditDoc(parseResume(resume)));
+    }
+  }, [resume]);
+
+  const update = (next: EditDoc) => {
+    setDoc(next);
+    const text = toText(fromEditDoc(next));
+    lastText.current = text;
+    onChange(text);
+  };
+
+  const setSection = (id: string, fn: (s: EditSection) => EditSection) =>
+    update({ ...doc, sections: doc.sections.map(s => (s.id === id ? fn(s) : s)) });
+
+  const setItem = (sid: string, iid: string, patch: Partial<Item>) =>
+    setSection(sid, s => ({ ...s, items: s.items.map(i => (i.id === iid ? ({ ...i, ...patch } as Item) : i)) }));
+
+  const addItem = (sid: string, afterId: string | null, kind: 'bullet' | 'entry' | 'para') => {
+    const item: Item = kind === 'entry' ? { id: uid('i'), kind, left: 'Company | Role', right: 'Jan 2025 – Present' } : { id: uid('i'), kind, text: '' };
+    setSection(sid, s => {
+      const idx = afterId ? s.items.findIndex(i => i.id === afterId) + 1 : s.items.length;
+      const items = [...s.items];
+      items.splice(idx, 0, item);
+      return { ...s, items };
+    });
+    setFocusId(item.id);
+  };
+
+  const removeItem = (sid: string, iid: string, focusPrev = false) => {
+    const s = doc.sections.find(x => x.id === sid);
+    const idx = s?.items.findIndex(i => i.id === iid) ?? -1;
+    setSection(sid, x => ({ ...x, items: x.items.filter(i => i.id !== iid) }));
+    if (focusPrev && s && idx > 0) setFocusId(s.items[idx - 1].id);
+  };
+
+  const addSection = () => {
+    const s: EditSection = { id: uid('s'), heading: 'New Section', items: [{ id: uid('i'), kind: 'bullet', text: '' }] };
+    update({ ...doc, sections: [...doc.sections, s] });
+    setFocusId(s.id);
+  };
+
+  const removeSection = (sid: string) => {
+    const s = doc.sections.find(x => x.id === sid);
+    if (s && s.items.some(i => ('text' in i ? i.text : i.left).trim()) && !window.confirm(`Delete the "${s.heading ?? 'top'}" section and everything in it?`)) return;
+    update({ ...doc, sections: doc.sections.filter(x => x.id !== sid) });
+  };
+
+  // ---------- Drag and drop ----------
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const sectionOf = (itemId: string) => doc.sections.find(s => s.items.some(i => i.id === itemId));
+  const isSection = (id: string) => doc.sections.some(s => s.id === id);
+
+  const collision: CollisionDetection = args => {
+    const type = args.active.data.current?.type;
+    const pick = (t: string) => args.droppableContainers.filter(c => c.data.current?.type === t);
+    if (type === 'section') return closestCenter({ ...args, droppableContainers: pick('section') });
+    const overItem = pointerWithin({ ...args, droppableContainers: pick('item') });
+    if (overItem.length) return overItem;
+    const overSection = pointerWithin({ ...args, droppableContainers: pick('section') });
+    if (overSection.length) return overSection;
+    return closestCenter({ ...args, droppableContainers: pick('item') });
+  };
+
+  const onDragStart = (e: DragStartEvent) => setActiveId(String(e.active.id));
+
+  // Moving a line into another section happens while dragging, so the gap opens where it will land.
+  const onDragOver = (e: DragOverEvent) => {
+    const a = String(e.active.id);
+    const o = e.over ? String(e.over.id) : null;
+    if (!o || isSection(a)) return;
+    const from = sectionOf(a);
+    const to = isSection(o) ? doc.sections.find(s => s.id === o) : sectionOf(o);
+    if (!from || !to || from.id === to.id) return;
+    const item = from.items.find(i => i.id === a)!;
+    const overIdx = isSection(o) ? to.items.length : to.items.findIndex(i => i.id === o);
+    setDoc(d => ({
+      ...d,
+      sections: d.sections.map(s => {
+        if (s.id === from.id) return { ...s, items: s.items.filter(i => i.id !== a) };
+        if (s.id === to.id) {
+          const items = [...s.items];
+          items.splice(overIdx < 0 ? items.length : overIdx, 0, item);
+          return { ...s, items };
+        }
+        return s;
+      }),
+    }));
+  };
+
+  const onDragEnd = (e: DragEndEvent) => {
+    setActiveId(null);
+    const a = String(e.active.id);
+    const o = e.over ? String(e.over.id) : null;
+    let next = doc;
+    if (o && a !== o) {
+      if (isSection(a) && isSection(o)) {
+        const from = doc.sections.findIndex(s => s.id === a);
+        const to = doc.sections.findIndex(s => s.id === o);
+        next = { ...doc, sections: arrayMove(doc.sections, from, to) };
+      } else if (!isSection(a)) {
+        const s = sectionOf(a);
+        if (s && s.items.some(i => i.id === o)) {
+          const from = s.items.findIndex(i => i.id === a);
+          const to = s.items.findIndex(i => i.id === o);
+          next = { ...doc, sections: doc.sections.map(x => (x.id === s.id ? { ...x, items: arrayMove(x.items, from, to) } : x)) };
+        }
+      }
+    }
+    update(next); // also saves any cross-section move made in onDragOver
+  };
+
+  // ---------- Page look, from the design settings ----------
+  const m = MARGIN_PT[style.margin];
+  const pageVars = {
+    '--pf': FONT_NAMES[style.font].web,
+    '--ps': `${style.size}pt`,
+    '--plh': String(LINE_FACTOR[style.spacing]),
+    '--pg': String(GAP_FACTOR[style.spacing]),
+    '--pmx': `${m.x}pt`,
+    '--pmy': `${m.y}pt`,
+    '--palign': style.nameAlign,
+  } as CSSProperties;
+
+  // Scale the 8.5-inch page to fit the column.
+  const wrap = useRef<HTMLDivElement>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
+  const [pageBreaks, setPageBreaks] = useState<number[]>([]);
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setZoom(Math.min(1.2, e.contentRect.width / 816)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  // Dashed lines where a new page will roughly start in the PDF. Measured after each render;
+  // state only changes when the lines move, so this can't loop.
+  useLayoutEffect(() => {
+    const el = pageRef.current;
+    if (!el || !zoom) return;
+    const ptToPx = 96 / 72;
+    const usable = (792 - 2 * m.y) * ptToPx;
+    const top = m.y * ptToPx;
+    const h = el.getBoundingClientRect().height / zoom; // unzoomed page height
+    const lines: number[] = [];
+    for (let y = top + usable; y < h - 20; y += usable) lines.push(Math.round(y));
+    setPageBreaks(prev => (prev.join() === lines.join() ? prev : lines));
+  });
+
+  const activeItem = activeId && !isSection(activeId) ? sectionOf(activeId)?.items.find(i => i.id === activeId) : null;
+  const activeSection = activeId && isSection(activeId) ? doc.sections.find(s => s.id === activeId) : null;
+
+  return (
+    <div className="page-editor" ref={wrap}>
+      <div className={`paper ${style.headingRule ? '' : 'no-rule'}`} style={{ ...pageVars, zoom }} ref={pageRef}>
+        <div className="p-head">
+          <Editable className="p-name" value={doc.name} placeholder="Your Name" onChange={v => update({ ...doc, name: v })} />
+          {doc.contact.map((c, i) => (
+            <Editable
+              key={i}
+              className="p-contact"
+              value={c}
+              placeholder="City | phone | email | LinkedIn"
+              onChange={v => update({ ...doc, contact: doc.contact.map((x, j) => (j === i ? v : x)) })}
+            />
+          ))}
+          {doc.contact.length === 0 && (
+            <button className="p-add" onClick={() => update({ ...doc, contact: ['City | phone | email'] })}>+ contact line</button>
+          )}
+        </div>
+
+        <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={() => setActiveId(null)}>
+          <SortableContext items={doc.sections.map(s => s.id)} strategy={verticalListSortingStrategy}>
+            {doc.sections.map(s => (
+              <SortableSection
+                key={s.id}
+                section={s}
+                focusId={focusId}
+                onHeading={v => setSection(s.id, x => ({ ...x, heading: v }))}
+                onRemove={() => removeSection(s.id)}
+                onAdd={kind => addItem(s.id, null, kind)}
+              >
+                <SortableContext items={s.items.map(i => i.id)} strategy={verticalListSortingStrategy}>
+                  {s.items.map(item => (
+                    <SortableItem
+                      key={item.id}
+                      item={item}
+                      autoFocus={focusId === item.id}
+                      onChange={patch => setItem(s.id, item.id, patch)}
+                      onEnter={() => addItem(s.id, item.id, 'bullet')}
+                      onRemove={focusPrev => removeItem(s.id, item.id, focusPrev)}
+                    />
+                  ))}
+                </SortableContext>
+              </SortableSection>
+            ))}
+          </SortableContext>
+          <DragOverlay>
+            {activeItem ? <div className="p-overlay"><ItemView item={activeItem} /></div> : null}
+            {activeSection ? <div className="p-overlay section">{(activeSection.heading ?? 'Top').toUpperCase()} · {activeSection.items.length} lines</div> : null}
+          </DragOverlay>
+        </DndContext>
+
+        <button className="p-add section-add" onClick={addSection}>+ Add section</button>
+
+        {pageBreaks.map((y, i) => (
+          <div key={i} className="p-break" style={{ top: y }} aria-hidden="true"><span>Page {i + 2} starts about here</span></div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------- Sections and lines ----------
+
+function SortableSection({ section, focusId, onHeading, onRemove, onAdd, children }: {
+  section: EditSection;
+  focusId: string | null;
+  onHeading: (v: string) => void;
+  onRemove: () => void;
+  onAdd: (kind: 'bullet' | 'entry' | 'para') => void;
+  children: ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: section.id, data: { type: 'section' } });
+  const st: CSSProperties = { transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.35 : 1 };
+  return (
+    <section ref={setNodeRef} style={st} className="p-section">
+      {section.heading !== null ? (
+        <div className="p-heading-row">
+          <button className="grip" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={`Drag to move the ${section.heading} section`} title="Drag to move this section">⋮⋮</button>
+          <Editable className="p-heading" value={section.heading} placeholder="Section name" onChange={onHeading} autoFocus={focusId === section.id} />
+          <span className="p-tools">
+            <button onClick={() => onAdd('bullet')} title="Add a bullet at the end">+ bullet</button>
+            <button onClick={() => onAdd('entry')} title="Add a job, project or school line">+ job line</button>
+            <button onClick={onRemove} title="Delete this section" aria-label="Delete section">×</button>
+          </span>
+        </div>
+      ) : (
+        <div className="p-heading-row top-row">
+          <button className="grip" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label="Drag to move the top lines" title="Drag to move">⋮⋮</button>
+        </div>
+      )}
+      <div className="p-items">{children}</div>
+    </section>
+  );
+}
+
+function SortableItem({ item, autoFocus, onChange, onEnter, onRemove }: {
+  item: Item;
+  autoFocus: boolean;
+  onChange: (patch: Partial<Item>) => void;
+  onEnter: () => void;
+  onRemove: (focusPrev: boolean) => void;
+}) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, data: { type: 'item' } });
+  const st: CSSProperties = { transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.35 : 1 };
+
+  // Enter adds a new bullet below; Backspace on an empty line deletes it.
+  const keys = (e: KeyboardEvent<HTMLElement>, isEmpty: boolean) => {
+    if (e.key === 'Enter') { e.preventDefault(); onEnter(); }
+    if (e.key === 'Backspace' && isEmpty) { e.preventDefault(); onRemove(true); }
+  };
+
+  return (
+    <div ref={setNodeRef} style={st} className={`p-item ${item.kind}`}>
+      <button className="grip" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label="Drag to move this line" title="Drag to move this line">⋮⋮</button>
+      {item.kind === 'entry' ? (
+        <div className="p-entry">
+          <Editable className="p-entry-left" value={item.left} placeholder="Company | Role" onChange={v => onChange({ left: v })} autoFocus={autoFocus} onKeyDown={e => keys(e, !item.left && !item.right)} />
+          <Editable className="p-entry-right" value={item.right} placeholder="Dates" onChange={v => onChange({ right: v })} onKeyDown={e => keys(e, false)} />
+        </div>
+      ) : (
+        <div className={item.kind === 'bullet' ? 'p-bullet' : 'p-para'}>
+          {item.kind === 'bullet' && <span className="dot" aria-hidden="true">•</span>}
+          <span className="p-text">
+            {item.label !== undefined && (
+              <><Editable className="p-label" value={item.label} placeholder="Category" onChange={v => onChange({ label: v })} />: </>
+            )}
+            <Editable value={item.text} placeholder={item.kind === 'bullet' ? 'Describe what you did and the result' : 'Text'} onChange={v => onChange({ text: v })} autoFocus={autoFocus} onKeyDown={e => keys(e, !item.text && !item.label)} />
+          </span>
+        </div>
+      )}
+      <button className="p-del" onClick={() => onRemove(false)} title="Delete this line" aria-label="Delete this line">×</button>
+    </div>
+  );
+}
+
+function ItemView({ item }: { item: Item }) {
+  if (item.kind === 'entry') return <div className="p-entry"><strong>{item.left}</strong><span>{item.right}</span></div>;
+  return <div className={item.kind === 'bullet' ? 'p-bullet' : 'p-para'}>{item.kind === 'bullet' && <span className="dot">•</span>}<span>{item.label ? <strong>{item.label}: </strong> : null}{item.text}</span></div>;
+}
+
+// Plain-text editable span. It only writes to the DOM when not focused, so the cursor never jumps.
+function Editable({ value, onChange, className = '', placeholder, autoFocus, onKeyDown }: {
+  value: string;
+  onChange: (v: string) => void;
+  className?: string;
+  placeholder?: string;
+  autoFocus?: boolean;
+  onKeyDown?: (e: KeyboardEvent<HTMLElement>) => void;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && document.activeElement !== el && el.textContent !== value) el.textContent = value;
+  }, [value]);
+  useEffect(() => {
+    if (autoFocus && ref.current) {
+      ref.current.focus();
+      const r = document.createRange();
+      r.selectNodeContents(ref.current);
+      r.collapse(false);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(r);
+    }
+  }, [autoFocus]);
+  return (
+    <span
+      ref={ref}
+      className={`editable ${className}`}
+      contentEditable="plaintext-only"
+      suppressContentEditableWarning
+      role="textbox"
+      aria-label={placeholder}
+      data-placeholder={placeholder}
+      spellCheck
+      onInput={e => onChange((e.currentTarget.textContent ?? '').replace(/\n/g, ' '))}
+      onKeyDown={e => {
+        if (e.key === 'Enter' && !onKeyDown) e.preventDefault();
+        onKeyDown?.(e);
+      }}
+      onPaste={e => {
+        // Paste as plain text on one line.
+        e.preventDefault();
+        const text = e.clipboardData.getData('text/plain').replace(/\s*\n\s*/g, ' ');
+        document.execCommand('insertText', false, text);
+      }}
+    />
+  );
+}
