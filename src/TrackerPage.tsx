@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { STATUSES, appTitle, needsFollowUp, statusLabel, type Application, type Status } from './lib/storage';
 
 // My applications: every job you tailored a resume for, and where each one stands.
-export default function TrackerPage({ apps, activeId, onUpdate, onDelete, onOpen, onNewJob }: {
+export default function TrackerPage({ apps, activeId, onUpdate, onDelete, onOpen, onNewJob, onExport, onImport }: {
   apps: Application[];
+  onExport: () => void;
+  onImport: (file: File) => void;
   activeId: string | null;
   onUpdate: (a: Application) => void;
   onDelete: (id: string) => void;
@@ -12,6 +14,16 @@ export default function TrackerPage({ apps, activeId, onUpdate, onDelete, onOpen
 }) {
   const [filter, setFilter] = useState<Status | 'all'>('all');
   const [notesOpen, setNotesOpen] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const restoreInput = (
+    <input
+      ref={fileRef}
+      type="file"
+      accept=".json,application/json"
+      hidden
+      onChange={e => { const f = e.target.files?.[0]; if (f) onImport(f); e.target.value = ''; }}
+    />
+  );
   const counts = useMemo(() => Object.fromEntries(STATUSES.map(s => [s.id, apps.filter(a => a.status === s.id).length])), [apps]);
   const shown = apps.filter(a => filter === 'all' || a.status === filter).sort((a, b) => b.updatedAt - a.updatedAt);
   const followUps = apps.filter(a => needsFollowUp(a) !== null).length;
@@ -28,7 +40,11 @@ export default function TrackerPage({ apps, activeId, onUpdate, onDelete, onOpen
       <div className="card empty tracker-empty">
         <h3>No saved applications yet</h3>
         <p className="muted">Paste a job posting, tailor your resume, then click <strong>Save application</strong>. It shows up here so you can track it.</p>
-        <button className="btn" onClick={onNewJob}>Start with a job posting</button>
+        <div className="empty-actions">
+          <button className="btn" onClick={onNewJob}>Start with a job posting</button>
+          <button className="btn ghost" onClick={() => fileRef.current?.click()}>Restore from backup</button>
+        </div>
+        {restoreInput}
       </div>
     );
   }
@@ -40,8 +56,16 @@ export default function TrackerPage({ apps, activeId, onUpdate, onDelete, onOpen
           <h2>My applications</h2>
           <p className="muted small">{apps.length} saved · stored in this browser only</p>
         </div>
-        <button className="btn" onClick={onNewJob}>+ New job, same resume</button>
+        <div className="tracker-actions">
+          <button className="link small" onClick={onExport} title="Save all applications to a file on this device">Download backup</button>
+          <button className="link small" onClick={() => fileRef.current?.click()} title="Bring back applications from a backup file">Restore from backup</button>
+          <button className="btn" onClick={onNewJob}>+ New job, same resume</button>
+        </div>
+        {restoreInput}
       </div>
+      <p className="muted small backup-hint">
+        Applications live in this browser only. Download a backup to move them to another device or keep a copy; it contains your resumes and notes, so keep it private.
+      </p>
 
       {followUps > 0 && (
         <p className="followup-banner">

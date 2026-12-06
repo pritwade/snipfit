@@ -10,6 +10,8 @@ import TrackerPage from './TrackerPage';
 import { SAMPLE_JD, SAMPLE_RESUME } from './lib/samples';
 import { readResumeFile } from './lib/importResume';
 import { addToSkills, guessCompany, guessJobTitle } from './lib/tailor';
+import { backupFileName, makeBackup, readBackup } from './lib/backup';
+import { loadStyle, saveStyle } from './lib/style';
 import { appTitle, loadApplications, loadDraft, newId, saveApplications, saveDraft, type Application } from './lib/storage';
 
 type Route = 'home' | 'edit' | 'tracker';
@@ -64,7 +66,7 @@ export default function App() {
   const jobTitle = active ? appTitle(active) : [guessJobTitle(jd), guessCompany(jd)].filter(Boolean).join(' at ');
 
   const toggle = (s: Section) => setOverrides(o => ({ ...o, [sectionKey(s)]: !s.keep }));
-  const flash = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 2500); };
+  const flash = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 4000); };
 
   const resetJobState = () => {
     setOverrides({});
@@ -125,6 +127,31 @@ export default function App() {
     setActiveId(app.id);
     setSaveOpen(false);
     flash(active ? 'Application updated' : 'Saved to My applications');
+  };
+
+  const exportBackup = () => {
+    const blob = new Blob([JSON.stringify(makeBackup(apps, loadStyle()), null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = backupFileName();
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    flash(`Backup downloaded (${apps.length} application${apps.length === 1 ? '' : 's'})`);
+  };
+
+  const importBackup = async (file: File) => {
+    try {
+      const r = readBackup(await file.text(), apps);
+      persist(r.merged);
+      if (r.style) saveStyle(r.style);
+      const parts = [r.added && `${r.added} added`, r.updated && `${r.updated} updated`, r.unchanged && `${r.unchanged} already up to date`].filter(Boolean);
+      flash(`Backup restored: ${parts.join(', ') || 'nothing new'}`);
+    } catch (e) {
+      flash(e instanceof Error ? e.message : 'Could not read that file.');
+    }
   };
 
   const updateApp = (a: Application) => persist(apps.map(x => (x.id === a.id ? a : x)));
@@ -217,7 +244,16 @@ export default function App() {
       </header>
 
       {route === 'tracker' ? (
-        <TrackerPage apps={apps} activeId={activeId} onUpdate={updateApp} onDelete={deleteApp} onOpen={openApp} onNewJob={newJob} />
+        <TrackerPage
+          apps={apps}
+          activeId={activeId}
+          onUpdate={updateApp}
+          onDelete={deleteApp}
+          onOpen={openApp}
+          onNewJob={newJob}
+          onExport={exportBackup}
+          onImport={importBackup}
+        />
       ) : (
         <main className="grid">
           <section className="col">
