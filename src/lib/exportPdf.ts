@@ -177,7 +177,7 @@ const SWAPS: Record<string, string> = {
   '≤': '<=', '≥': '>=', '≈': '~',
 };
 
-function makeSanitizer(font: PDFFont) {
+export function makeSanitizer(font: PDFFont) {
   const ok = new Map<string, boolean>();
   return (s: string) =>
     [...s.normalize('NFC')]

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { cleanJD, type Section } from './lib/cleanJD';
+import { cleanJD, keptText, type Section } from './lib/cleanJD';
 import { match, mentions, type Term } from './lib/match';
 import { Progress, RequirementsCard, ScoreRing, TailorPanel, TermList, resumeTitle, verdict, wordCount } from './components';
 import Welcome from './Welcome';
 import ShareCard from './ShareCard';
 import { buildChecklist } from './lib/requirements';
 import EditPage from './EditPage';
+import AIBriefCard from './AIBriefCard';
 import LinksCard from './LinksCard';
 import SaveDialog, { type SaveFields } from './SaveDialog';
 import TrackerPage from './TrackerPage';
@@ -302,6 +303,7 @@ export default function App() {
           onDismissAuto={() => setAutoDone(null)}
           highlights={highlights}
           onClearHighlights={() => setHighlights([])}
+          postingText={keptText(cleaned)}
         />
         {dialog}
         {share}
@@ -506,6 +508,8 @@ export default function App() {
                     {active ? 'Saved · Update' : 'Save application'}
                   </button>
                 </div>
+
+                <AIBriefCard jobTitle={jobTitle} posting={keptText(cleaned)} resume={resume} result={result} checklist={checklist} />
 
                 {checklist && (
                   <RequirementsCard checklist={checklist} onPick={name => { if (result.missing.some(m => m.name === name)) setSelected(name); }} />

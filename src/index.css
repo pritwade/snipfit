@@ -566,3 +566,8 @@ a.logo:hover { opacity: 0.8; }
 .at-done .icon { position: absolute; top: 6px; right: 6px; }
 mark.p-hl { background: #fff1a8; color: inherit; border-radius: 2px; padding: 0 1px; box-shadow: 0 0 0 1px #f3d65a inset; }
 .at-done .hl-key { background: #fff1a8; padding: 0 3px; border-radius: 2px; }
+
+/* AI brief */
+.ai-brief h3 { margin-top: 0; }
+.brief-steps { margin: 10px 0 0; padding-left: 20px; }
+.brief-steps li { margin: 3px 0; }

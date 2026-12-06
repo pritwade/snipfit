@@ -10,6 +10,7 @@ import PageEditor from './PageEditor';
 import StylePanel from './StylePanel';
 import LinksCard from './LinksCard';
 import AutoTailor from './AutoTailor';
+import AIBriefCard from './AIBriefCard';
 import type { Highlight, Level } from './lib/autoTailor';
 
 interface Props {
@@ -31,6 +32,7 @@ interface Props {
   scoreOf: (resume: string) => number;
   onAutoTailor: (resume: string, added: string[], marks: Highlight[]) => void;
   highlights: Highlight[];
+  postingText: string; // the cleaned posting with its headings
   onClearHighlights: () => void;
   autoDone: { level: Level; labels: string[] } | null;
   onDismissAuto: () => void;
@@ -107,6 +109,15 @@ export default function EditPage(p: Props) {
                 onDismiss={p.onDismissAuto}
                 highlighted={p.highlights.length}
                 onClearHighlights={p.onClearHighlights}
+              />
+
+              <AIBriefCard
+                jobTitle={p.jobTitle}
+                posting={p.postingText}
+                resume={p.resume}
+                result={p.result}
+                checklist={p.checklist}
+                onPasteBack={() => setTab('text')}
               />
               <div className="card">
                 <h3>Keywords to add one by one</h3>
