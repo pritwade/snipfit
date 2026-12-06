@@ -265,3 +265,30 @@ export function spellingHighlights(resume: string, changes: Change[]): Highlight
       .map(l => pieces(all(l)).filter(p => p.includes(c.term!.toLowerCase()))),
   }));
 }
+
+// ---------- Bullets, for AI rewriting ----------
+
+export interface BulletRef { lines: string[]; text: string; marker: string; under: string }
+
+// Every bullet outside the Skills section, with its wrapped lines joined into one text.
+export function listBullets(resume: string): BulletRef[] {
+  const lines = resume.split('\n');
+  return bulletRuns(lines).flatMap(run => bulletsOf(lines, run).map(b => ({
+    lines: b,
+    text: bulletText(b.map(l => l.trim()).join(' ')),
+    marker: (b[0].match(BULLET)?.[0] ?? '- ').replace(/\s+$/, ' '),
+    under: run.under,
+  })));
+}
+
+// Replaces one bullet (all of its wrapped lines) with new text on one line. Unchanged if the bullet is gone.
+export function replaceBullet(resume: string, b: BulletRef, text: string): string {
+  const lines = resume.split('\n');
+  for (let i = 0; i + b.lines.length <= lines.length; i++) {
+    if (b.lines.every((l, k) => lines[i + k] === l)) {
+      lines.splice(i, b.lines.length, b.marker + text);
+      return lines.join('\n');
+    }
+  }
+  return resume;
+}

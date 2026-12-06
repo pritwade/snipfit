@@ -77,3 +77,31 @@ describe('auto-tailor', () => {
     expect(p.apply(RESUME, new Set())).toBe(RESUME);
   });
 });
+
+import { listBullets, replaceBullet } from './autoTailor';
+import { checkRewrite } from './chromeAI';
+
+describe('bullets for AI rewriting', () => {
+  const r = 'Me\n\nExperience\nAcme | 2022 – Present\n• Built dashboards in Power BI for\nthe finance team\n• Cut errors by 30%\n\nSkills\nSQL, Excel';
+  it('lists bullets with wrapped lines joined and skips Skills', () => {
+    const b = listBullets(r);
+    expect(b.map(x => x.text)).toEqual(['Built dashboards in Power BI for the finance team', 'Cut errors by 30%']);
+  });
+  it('replaces a wrapped bullet with one line, keeping the marker', () => {
+    const b = listBullets(r)[0];
+    expect(replaceBullet(r, b, 'Built Power BI dashboards for finance stakeholders')).toContain('Acme | 2022 – Present\n• Built Power BI dashboards for finance stakeholders\n• Cut errors by 30%');
+  });
+});
+
+describe('checkRewrite', () => {
+  const o = 'Built Power BI dashboards that cut reporting time by 30%';
+  it('accepts an honest rewrite', () => {
+    expect(checkRewrite(o, 'Developed Power BI dashboards for stakeholders, reducing reporting time by 30%')).toBeNull();
+  });
+  it('rejects new numbers, new tools, and dropped facts', () => {
+    expect(checkRewrite(o, 'Built Power BI dashboards that cut reporting time by 45%')).toBe('added a number');
+    expect(checkRewrite(o, 'Built Power BI and Tableau dashboards that cut reporting time by 30%')).toBe('added Tableau');
+    expect(checkRewrite(o, 'Built dashboards that cut reporting time by 30% for finance')).toBe('dropped Power BI');
+    expect(checkRewrite(o, 'Built Power BI dashboards that sped up reporting')).toBe('dropped a number');
+  });
+});

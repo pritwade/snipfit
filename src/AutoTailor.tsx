@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { MatchResult } from './lib/match';
+import AIRewrite from './AIRewrite';
 import { planTailor, spellingHighlights, type Change, type Highlight, type Level } from './lib/autoTailor';
 
 interface Props {
@@ -12,6 +13,7 @@ interface Props {
   onUndo: () => void;
   justDone: { level: Level; labels: string[] } | null; // from the one-click button on the main page
   onDismiss: () => void;
+  jobTitle: string;
   highlighted: number; // how many words are marked on the page
   onClearHighlights: () => void;
 }
@@ -22,8 +24,9 @@ const LEVEL_NOTE: Record<Level, string> = {
 };
 
 // One card that tailors the resume in one go. Every change is listed and can be unticked first.
-export default function AutoTailor({ resume, result, posting, scoreOf, onApply, canUndo, onUndo, justDone, onDismiss, highlighted, onClearHighlights }: Props) {
-  const [level, setLevel] = useState<Level>(justDone?.level ?? 'light');
+export default function AutoTailor({ resume, result, posting, scoreOf, onApply, canUndo, onUndo, justDone, onDismiss, jobTitle, highlighted, onClearHighlights }: Props) {
+  const [mode, setMode] = useState<Level | 'ai'>(justDone?.level ?? 'light');
+  const level: Level = mode === 'ai' ? 'strong' : mode;
   const [ticked, setTicked] = useState<Set<string>>(new Set()); // skills the user says they have
   const [unticked, setUnticked] = useState<Set<string>>(new Set()); // suggested changes the user turned off
   const [done, setDone] = useState('');
@@ -60,9 +63,9 @@ export default function AutoTailor({ resume, result, posting, scoreOf, onApply, 
       <div className="at-head">
         <h3>Auto-tailor</h3>
         <div className="seg" role="radiogroup" aria-label="How much to change">
-          {(['light', 'strong'] as Level[]).map(l => (
-            <button key={l} role="radio" aria-checked={level === l} className={level === l ? 'on' : ''} onClick={() => { setLevel(l); setDone(''); }}>
-              {l === 'light' ? 'Light' : 'Strong'}
+          {(['light', 'strong', 'ai'] as const).map(l => (
+            <button key={l} role="radio" aria-checked={mode === l} className={mode === l ? 'on' : ''} onClick={() => { setMode(l); setDone(''); }}>
+              {l === 'light' ? 'Light' : l === 'strong' ? 'Strong' : 'AI rewrite'}
             </button>
           ))}
         </div>
@@ -86,10 +89,18 @@ export default function AutoTailor({ resume, result, posting, scoreOf, onApply, 
       )}
       {highlighted > 0 && (
         <p className="small hl-note">
-          New and respelled words are <span className="hl-key">highlighted</span> on the page.{' '}
+          New and changed words are <span className="hl-key">highlighted</span> on the page.{' '}
           <button className="link small" onClick={onClearHighlights}>Clear highlights</button>
         </p>
       )}
+      {mode === 'ai' ? (
+        <AIRewrite
+          resume={resume}
+          jobTitle={jobTitle}
+          keywords={[...result.missing, ...result.matched].sort((a, b) => b.weight - a.weight).map(t => t.name)}
+          onApply={onApply}
+        />
+      ) : <>
       <p className="muted small">{LEVEL_NOTE[level]} It never writes new sentences.</p>
 
       {plan.changes.length === 0 ? (
@@ -151,6 +162,7 @@ export default function AutoTailor({ resume, result, posting, scoreOf, onApply, 
           <p className="muted small">Only tick skills you really have. Interviewers will ask about them.</p>
         </>
       )}
+      </>}
     </div>
   );
 }
