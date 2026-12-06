@@ -186,17 +186,15 @@ export function match(clean: CleanResult, resumeText: string): MatchResult {
   return { score, matched, missing, overused, weakPhrases, years };
 }
 
-// Whether a line mentions a term, in any of its spellings.
-export function lineHas(line: string, term: Term): boolean {
-  const n = norm(line);
-  return term.aliases.some(a => (/[A-Z]/.test(a) ? countExact(line, a) > 0 : countPhrase(n, a) > 0)); // uppercase = exact-case spelling
-}
-
 // Lines of the posting that mention a term, so the user sees the context before adding it.
 export function mentions(lines: string[], term: Term): string[] {
   const out: string[] = [];
   for (const line of lines) {
-    if (lineHas(line, term)) out.push(line.replace(/^\s*([•\-*–·▪●◦]|\d+[.)])\s*/, '').trim());
+    const n = norm(line);
+    const hit = term.aliases.some(a =>
+      /[A-Z]/.test(a) ? countExact(line, a) > 0 : countPhrase(n, a) > 0, // uppercase = exact-case spelling
+    );
+    if (hit) out.push(line.replace(/^\s*([•\-*–·▪●◦]|\d+[.)])\s*/, '').trim());
     if (out.length >= 3) break;
   }
   return out;

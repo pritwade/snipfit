@@ -9,9 +9,7 @@ import ResumePreview, { DownloadButtons } from './ResumePreview';
 import PageEditor from './PageEditor';
 import StylePanel from './StylePanel';
 import LinksCard from './LinksCard';
-import AutoTailor from './AutoTailor';
 import AIBriefCard from './AIBriefCard';
-import type { Highlight, Level } from './lib/autoTailor';
 
 interface Props {
   jobTitle: string;
@@ -29,13 +27,7 @@ interface Props {
   isSaved: boolean;
   startScore: number | null;
   onShare: () => void;
-  scoreOf: (resume: string) => number;
-  onAutoTailor: (resume: string, added: string[], marks: Highlight[]) => void;
-  highlights: Highlight[];
   postingText: string; // the cleaned posting with its headings
-  onClearHighlights: () => void;
-  autoDone: { level: Level; labels: string[] } | null;
-  onDismissAuto: () => void;
 }
 
 type DocTab = 'page' | 'text' | 'pdf';
@@ -97,20 +89,6 @@ export default function EditPage(p: Props) {
 
           {side === 'tailor' && (
             <>
-              <AutoTailor
-                resume={p.resume}
-                result={p.result}
-                posting={p.keptLines.join('\n')}
-                scoreOf={p.scoreOf}
-                onApply={p.onAutoTailor}
-                canUndo={p.canUndo}
-                onUndo={p.onUndo}
-                justDone={p.autoDone}
-                onDismiss={p.onDismissAuto}
-                highlighted={p.highlights.length}
-                onClearHighlights={p.onClearHighlights}
-              />
-
               <AIBriefCard
                 jobTitle={p.jobTitle}
                 posting={p.postingText}
@@ -119,8 +97,9 @@ export default function EditPage(p: Props) {
                 checklist={p.checklist}
                 onPasteBack={() => setTab('text')}
               />
+
               <div className="card">
-                <h3>Keywords to add one by one</h3>
+                <h3>Keywords to add</h3>
                 {p.result.missing.length === 0 ? (
                   <p className="muted">Every keyword from the posting is in your resume.</p>
                 ) : (
@@ -195,7 +174,7 @@ export default function EditPage(p: Props) {
               <p className="muted small doc-hint">
                 Click text to edit · drag ⋮⋮ to move · Enter adds a bullet · blue = link (Ctrl/Cmd-click to open)
               </p>
-              <PageEditor resume={p.resume} onChange={p.setResume} style={style} onMargins={m => setStyle({ ...style, margins: m })} highlights={p.highlights} />
+              <PageEditor resume={p.resume} onChange={p.setResume} style={style} onMargins={m => setStyle({ ...style, margins: m })} />
             </>
           )}
 

@@ -14,7 +14,6 @@ import PrivacyPage from './PrivacyPage';
 import { SAMPLE_JD, SAMPLE_RESUME } from './lib/samples';
 import { readResumeFile } from './lib/importResume';
 import { addToSkills, guessCompany, guessJobTitle } from './lib/tailor';
-import { planTailor, spellingHighlights, type Highlight, type Level } from './lib/autoTailor';
 import { backupFileName, makeBackup, readBackup } from './lib/backup';
 import { loadStyle, saveStyle } from './lib/style';
 import { appTitle, deleteAllData, loadApplications, loadDraft, newId, saveApplications, saveDraft, type Application } from './lib/storage';
@@ -42,11 +41,6 @@ export default function App() {
   // Score when this resume was first matched to this job, before any tailoring.
   const [baseline, setBaseline] = useState<number | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
-  // What the one-click Auto-tailor just did, shown at the top of the edit page.
-  const [autoDone, setAutoDone] = useState<{ level: Level; labels: string[] } | null>(null);
-  const [autoLevel, setAutoLevel] = useState<Level>('strong');
-  // Words Snipfit added or respelled, marked in yellow on the page until cleared.
-  const [highlights, setHighlights] = useState<Highlight[]>([]);
 
   // Pages: results (#/), the editor (#/edit) and My applications (#/applications). The hash keeps Back working.
   const [route, setRoute] = useState<Route>(readRoute);
@@ -94,8 +88,6 @@ export default function App() {
     setSelected(null);
     setLastAdded([]);
     setUndoStack([]);
-    setAutoDone(null);
-    setHighlights([]);
   };
 
   const loadSample = () => {
@@ -238,34 +230,12 @@ export default function App() {
   const addTerm = (term: Term) => {
     setUndoStack(s => [...s, { resume, added: lastAdded }].slice(-20));
     setResume(addToSkills(resume, term.name, term.group));
-    setHighlights(h => [...h, { word: term.name }]);
     setLastAdded(a => [...a.filter(x => x !== term.name), term.name]);
-  };
-
-  const scoreOf = useCallback((r: string) => match(cleaned, r).score, [cleaned]);
-  const autoTailor = (next: string, added: string[], marks: Highlight[] = []) => {
-    setUndoStack(s => [...s, { resume, added: lastAdded }].slice(-20));
-    setResume(next);
-    if (marks.length) setHighlights(h => [...h, ...marks]);
-    if (added.length) setLastAdded(a => [...a.filter(x => !added.includes(x)), ...added]);
-  };
-
-  // One click: make every suggested change except adding skills, which only the user can confirm.
-  const quickTailor = () => {
-    if (!result) return;
-    const plan = planTailor(resume, result, keptLines.join('\n'), autoLevel);
-    const auto = plan.changes.filter(c => c.defaultOn);
-    const next = plan.apply(resume, new Set(auto.map(c => c.id)));
-    if (next !== resume) autoTailor(next, [], spellingHighlights(resume, auto));
-    setAutoDone({ level: autoLevel, labels: next !== resume ? auto.map(c => c.label) : [] });
-    go('edit');
   };
 
   const undo = () => {
     const last = undoStack.at(-1);
     if (!last) return;
-    setAutoDone(null);
-    setHighlights([]);
     setResume(last.resume);
     setLastAdded(last.added);
     setUndoStack(s => s.slice(0, -1));
@@ -297,12 +267,6 @@ export default function App() {
           isSaved={!!active}
           startScore={baseline}
           onShare={() => setShareOpen(true)}
-          scoreOf={scoreOf}
-          onAutoTailor={autoTailor}
-          autoDone={autoDone}
-          onDismissAuto={() => setAutoDone(null)}
-          highlights={highlights}
-          onClearHighlights={() => setHighlights([])}
           postingText={keptText(cleaned)}
         />
         {dialog}
@@ -446,23 +410,9 @@ export default function App() {
                     <span className="muted small">{fileName ? `${fileName} · ` : ''}{wordCount(resume)} words</span>
                     {lastAdded.length > 0 && <span className="added small">Added for this job: {lastAdded.join(', ')}</span>}
                   </div>
-                  <div className="resume-actions">
-                    <div className="quick-tailor">
-                      <button className="btn" onClick={quickTailor} disabled={!result} title={result ? '' : 'Paste a job posting first'}>
-                        ✨ Auto-tailor my resume
-                      </button>
-                      <div className="seg" role="radiogroup" aria-label="How much to change">
-                        {(['light', 'strong'] as Level[]).map(l => (
-                          <button key={l} role="radio" aria-checked={autoLevel === l} className={autoLevel === l ? 'on' : ''} onClick={() => setAutoLevel(l)}>
-                            {l === 'light' ? 'Light' : 'Strong'}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <button className="btn ghost" onClick={() => go('edit')} disabled={!result} title={result ? '' : 'Paste a job posting first'}>
-                      Edit it myself
-                    </button>
-                  </div>
+                  <button className="btn" onClick={() => go('edit')} disabled={!result} title={result ? '' : 'Paste a job posting first'}>
+                    Edit your resume for this job
+                  </button>
                 </div>
               ) : (
                 <>

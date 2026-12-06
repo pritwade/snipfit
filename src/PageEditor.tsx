@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, pointerWithin, useSensor, useSensors,
   type CollisionDetection, type DragEndEvent, type DragOverEvent, type DragStartEvent,
@@ -7,43 +7,9 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities';
 import { fromEditDoc, parseResume, toEditDoc, toText, uid, type EditDoc, type EditSection, type Item } from './lib/resumeModel';
 import { parseLinks } from './lib/links';
-import { pieces, type Highlight } from './lib/autoTailor';
 import { FONT_NAMES, GAP_FACTOR, LINE_FACTOR, clampMargin, toInches, type Margins, type ResumeStyle } from './lib/style';
 
 const PX_PER_PT = 96 / 72;
-
-// Words to mark in yellow, e.g. what Auto-tailor just added.
-const HighlightContext = createContext<Highlight[]>([]);
-function highlightRe(words: string[]): RegExp | null {
-  const clean = [...new Set(words.map(w => w.trim()).filter(Boolean))].sort((a, b) => b.length - a.length);
-  if (!clean.length) return null;
-  const esc = clean.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  return new RegExp(`(?<![A-Za-z0-9#+])(${esc.join('|')})(?![A-Za-z0-9#+])`, 'gi');
-}
-
-// The words to mark in one piece of text.
-function wordsFor(value: string, list: Highlight[]): string[] {
-  if (!list.length) return [];
-  const have = new Set(pieces(value));
-  return list.filter(h => !h.spots || h.spots.some(spot => spot.length > 0 && spot.every(p => have.has(p)))).map(h => h.word);
-}
-
-// Text with the highlighted words wrapped in <mark>.
-function markedNodes(text: string, re: RegExp | null): Node[] {
-  if (!re) return [document.createTextNode(text)];
-  const out: Node[] = [];
-  let last = 0;
-  for (const m of text.matchAll(re)) {
-    if (m.index! > last) out.push(document.createTextNode(text.slice(last, m.index)));
-    const mark = document.createElement('mark');
-    mark.className = 'p-hl';
-    mark.textContent = m[0];
-    out.push(mark);
-    last = m.index! + m[0].length;
-  }
-  if (last < text.length) out.push(document.createTextNode(text.slice(last)));
-  return out;
-}
 const PAGE_H_PX = 1056; // 11 inches at 96 dpi
 const PAGE_GAP_PX = 32; // grey space between pages
 const PAGE_STRIDE = PAGE_H_PX + PAGE_GAP_PX;
@@ -56,13 +22,9 @@ interface Props {
   onChange: (text: string) => void;
   style: ResumeStyle;
   onMargins: (m: Margins) => void;
-  highlights?: Highlight[];
 }
 
-const NO_HIGHLIGHTS: Highlight[] = [];
-
-export default function PageEditor({ resume, onChange, style, onMargins, highlights = NO_HIGHLIGHTS }: Props) {
-  const hl = highlights;
+export default function PageEditor({ resume, onChange, style, onMargins }: Props) {
   const [doc, setDoc] = useState<EditDoc>(() => toEditDoc(parseResume(resume)));
   const lastText = useRef(resume);
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -254,7 +216,6 @@ export default function PageEditor({ resume, onChange, style, onMargins, highlig
   const activeSection = activeId && isSection(activeId) ? doc.sections.find(s => s.id === activeId) : null;
 
   return (
-    <HighlightContext.Provider value={hl}>
     <div className="page-editor" ref={wrap}>
       <div className="page-label first">Page 1 of {pageCount}</div>
       <div
@@ -324,7 +285,6 @@ export default function PageEditor({ resume, onChange, style, onMargins, highlig
         <MarginGuides margins={m} zoom={zoom} pages={pageCount} onChange={onMargins} />
       </div>
     </div>
-    </HighlightContext.Provider>
   );
 }
 
@@ -422,13 +382,10 @@ function Editable({ value, onChange, className = '', placeholder, autoFocus, onK
   const hasLinks = (v: string) => parseLinks(v).some(s => s.url);
 
   // Not editing: links show as blue text. Editing: the raw [text](url) form, so the address can be changed.
-  const hlList = useContext(HighlightContext);
   const showFormatted = (el: HTMLElement, v: string) => {
-    const hl = highlightRe(wordsFor(v, hlList));
-    const marked = !!hl && v.search(hl) >= 0;
-    if (!hasLinks(v) && !marked) { if (el.textContent !== v || el.children.length) el.textContent = v; return; }
-    el.replaceChildren(...parseLinks(v).flatMap(s => {
-      if (!s.url) return markedNodes(s.text, hl);
+    if (!hasLinks(v)) { if (el.textContent !== v) el.textContent = v; return; }
+    el.replaceChildren(...parseLinks(v).map(s => {
+      if (!s.url) return document.createTextNode(s.text);
       const a = document.createElement('span');
       a.className = 'p-link';
       a.title = `${s.url.replace(/^mailto:/, '')} (click to edit, Ctrl/Cmd-click to open)`;
@@ -441,7 +398,7 @@ function Editable({ value, onChange, className = '', placeholder, autoFocus, onK
   useLayoutEffect(() => {
     const el = ref.current;
     if (el && document.activeElement !== el) showFormatted(el, value);
-  }, [value, hlList]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [value]);
   useEffect(() => {
     if (autoFocus && ref.current) {
       ref.current.focus();
@@ -473,8 +430,8 @@ function Editable({ value, onChange, className = '', placeholder, autoFocus, onK
       }}
       onFocus={e => {
         const el = e.currentTarget;
-        if ((hasLinks(value) && el.textContent !== value) || el.children.length) {
-          el.textContent = value; // show [text](url) while editing, and drop the yellow marks
+        if (hasLinks(value) && el.textContent !== value) {
+          el.textContent = value; // show [text](url) while editing
           const r = document.createRange();
           r.selectNodeContents(el);
           r.collapse(false);
