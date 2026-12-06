@@ -248,15 +248,17 @@ export default function App() {
     <ShareCard before={baseline} after={result.score} role={active?.position || guessJobTitle(jd)} onClose={() => setShareOpen(false)} />
   );
 
-  if (route === 'edit' && result) {
+  // The editor stays open while the resume is emptied (score 0%), as long as there's a job posting.
+  const editResult = result ?? (route === 'edit' && jd.trim() ? match(cleaned, resume) : null);
+  if (route === 'edit' && editResult) {
     return (
       <>
         <EditPage
           jobTitle={jobTitle}
           resume={resume}
           setResume={setResume}
-          result={result}
-          checklist={checklist}
+          result={editResult}
+          checklist={checklist ?? (resume.trim() ? null : buildChecklist(cleaned, resume))}
           keptLines={keptLines}
           lastAdded={lastAdded}
           onAddTerm={addTerm}
