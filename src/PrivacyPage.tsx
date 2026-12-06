@@ -18,7 +18,7 @@ export default function PrivacyPage({ onDeleteAll }: { onDeleteAll: () => void }
           <li><strong>Uploading a resume</strong> reads the file inside your browser. The file is not sent to Snipfit or anyone else.</li>
           <li><strong>Matching</strong> runs on your device. There is no AI service or server checking your resume.</li>
           <li><strong>Downloads</strong> (PDF, Word, backups) are created on your device and saved straight to it.</li>
-          <li><strong>The AI brief</strong> is a PDF made on your device. If you attach it to ChatGPT, Claude, Gemini or another chatbot, your resume goes to that company under its privacy terms. Snipfit never sends it.</li>
+          <li><strong>The report PDF</strong> is made on your device. If you attach it to ChatGPT, Claude, Gemini or another chatbot, your resume goes to that company under its privacy terms. Snipfit never sends it.</li>
         </ul>
       </section>
 

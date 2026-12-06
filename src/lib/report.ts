@@ -1,12 +1,12 @@
-// The AI tailoring report: one PDF the user attaches to ChatGPT, Claude, Gemini or any chatbot.
-// It opens with instructions written for the AI, so the user doesn't have to write a prompt.
-// Then come the match report, the job posting and the resume, all as plain, readable text.
+// The match report PDF: the job posting, the current resume and what can be changed, in one file.
+// Plain, readable text, so it can be attached to an AI chatbot or read by a person.
 
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import type { MatchResult, Term } from './match';
 import type { Checklist } from './requirements';
 import { formatYears } from './requirements';
 import { makeSanitizer } from './exportPdf';
+import { whereItFits } from './tailor';
 
 export interface ReportInput {
   jobTitle: string; // "Data Analyst at Northwind Financial"
@@ -14,7 +14,6 @@ export interface ReportInput {
   resume: string;
   result: MatchResult;
   checklist: Checklist | null;
-  pages: number | null; // how many pages the resume is now
   date?: Date;
 }
 
@@ -47,62 +46,40 @@ export function neededFor(result: MatchResult, target: number): { terms: Term[];
 export function reportBlocks(r: ReportInput): Block[] {
   const { result, checklist } = r;
   const date = (r.date ?? new Date()).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' });
-  const words = r.resume.split(/\s+/).filter(Boolean).length;
   const need = neededFor(result, 80);
   const b: Block[] = [];
 
-  b.push({ kind: 'title', text: `Resume tailoring brief: ${r.jobTitle || 'this job'}` });
-  b.push({ kind: 'p', text: `Made with Snipfit (snipfit.io) on ${date}. Attach this file to any AI chatbot and send. The instructions for the AI are below.`, muted: true });
+  b.push({ kind: 'title', text: r.jobTitle || 'Job match report' });
+  b.push({ kind: 'p', text: `Snipfit match report, ${date}`, muted: true });
   b.push({ kind: 'gap' });
 
-  // ---- Instructions for the AI ----
-  b.push({ kind: 'h1', text: 'Instructions for the AI assistant' });
-  b.push({ kind: 'p', text: 'The person who sent you this file wants their resume tailored to the job in this brief. If they sent it with no message, or a short one like "do it", follow these steps without asking for more instructions. If they gave other instructions, follow theirs.' });
-  b.push({ kind: 'li', mark: '1.', text: 'Read Part 1 (match report), Part 2 (job posting) and Part 3 (current resume).' });
-  b.push({ kind: 'li', mark: '2.', text: 'Rewrite the resume for this job, following these rules:' });
-  const rules = [
-    'Stay truthful. Use only the experience, employers, job titles, dates, numbers, tools, education and certifications that are already in the current resume. Never invent or inflate anything.',
-    "Reword bullets with the posting's words where they describe the same work. Start each bullet with a strong action verb, keep every number and result, and show impact.",
-    'In each job, put the bullets most relevant to this posting first. In the skills section, list the most relevant skills first.',
-    'Write tool and skill names exactly as the posting writes them (for example "Power BI", not "PowerBI").',
-    'Do not add a missing keyword from Part 1 unless the current resume already shows that experience under another name. Ask about the rest instead (step 3c).',
-    `Keep the same sections, jobs, dates, contact details and links. Keep it about the same length (now ${words} words${r.pages ? `, ${r.pages} page${r.pages === 1 ? '' : 's'}` : ''}).`,
-  ];
-  rules.forEach(t => b.push({ kind: 'li', text: t, indent: 1 }));
-  b.push({ kind: 'li', mark: '3.', text: 'Reply with three parts:' });
-  b.push({ kind: 'li', mark: 'a)', text: 'The full tailored resume in one code block, in the plain-text format below, so it can be pasted straight back into Snipfit.', indent: 1 });
-  b.push({ kind: 'li', mark: 'b)', text: 'A short list of what you changed and why.', indent: 1 });
-  b.push({ kind: 'li', mark: 'c)', text: 'Questions about the missing requirements: for each one, ask whether the person has real experience with it, and offer to add it in the right place if they do.', indent: 1 });
-  b.push({ kind: 'p', text: 'Plain-text resume format:', bold: true });
-  [
-    'Line 1: full name. Line 2: contact details separated by " | ".',
-    'Section headings on their own line, e.g. "Experience", "Skills", "Education".',
-    'Job lines: "Company | Role | Start - End | Location".',
-    'Bullets start with "- ". Skills lines can be "Category: item, item, item".',
-    'Links stay as [text](url), exactly as in the current resume.',
-  ].forEach(t => b.push({ kind: 'li', text: t, indent: 1 }));
+  // ---- 1. Job posting ----
+  b.push({ kind: 'h1', text: '1. Job posting' });
+  b.push({ kind: 'raw', text: r.posting.trim() });
   b.push({ kind: 'gap' });
 
-  // ---- Part 1: match report ----
-  b.push({ kind: 'h1', text: 'Part 1: Match report' });
+  // ---- 2. Current resume ----
+  b.push({ kind: 'h1', text: '2. Current resume' });
+  b.push({ kind: 'raw', text: r.resume.trim() });
+  b.push({ kind: 'gap' });
+
+  // ---- 3. Match report: what can be changed ----
+  b.push({ kind: 'h1', text: '3. Match report' });
   b.push({ kind: 'p', text: `Match score: ${result.score}% (${VERDICT(result.score)}). ${result.matched.length} of ${result.matched.length + result.missing.length} keywords from the posting are in the resume. Keywords from the requirements count more.`, bold: true });
   if (checklist && checklist.items.length) {
     b.push({ kind: 'p', text: `Requirements: ${checklist.met} of ${checklist.items.length} met${checklist.partial ? `, ${checklist.partial} partly met` : ''}${checklist.missing ? `, ${checklist.missing} missing` : ''}.` });
   }
   if (need && need.terms.length) {
-    b.push({ kind: 'p', text: `To reach 80%: the resume would need ${need.terms.map(t => t.name).join(', ')} (score would be about ${need.reaches}%). Add these only where they are true.` });
+    b.push({ kind: 'p', text: `To reach 80%: ${need.terms.map(t => t.name).join(', ')} (about ${need.reaches}% with all of these).` });
   }
 
   if (result.missing.length) {
     b.push({ kind: 'h2', text: `Missing keywords (${result.missing.length})` });
     const sorted = [...result.missing].sort((a, b2) => Number(b2.inRequirements) - Number(a.inRequirements) || b2.weight - a.weight);
     for (const t of sorted) {
-      b.push({ kind: 'li', text: `${t.name}: ${t.inRequirements ? 'in the requirements, ' : ''}mentioned ${t.jdCount} time${t.jdCount === 1 ? '' : 's'} in the posting${t.group !== 'Keyword' ? ` (${t.group.toLowerCase()})` : ''}` });
+      const fit = whereItFits(t).place;
+      b.push({ kind: 'li', text: `${t.name}: ${t.inRequirements ? 'in the requirements, ' : ''}${t.jdCount}x in the posting. Where it fits: ${fit}.` });
     }
-  }
-  if (result.matched.length) {
-    b.push({ kind: 'h2', text: `Already in the resume (${result.matched.length})` });
-    b.push({ kind: 'p', text: result.matched.map(t => `${t.name}${t.inRequirements ? ' *' : ''}`).join(', ') + (result.matched.some(t => t.inRequirements) ? '   (* = in the requirements)' : '') });
   }
 
   if (checklist && checklist.items.length) {
@@ -119,28 +96,18 @@ export function reportBlocks(r: ReportInput): Block[] {
     if (checklist.yearsYou !== null) b.push({ kind: 'p', text: `The job dates on the resume add up to about ${formatYears(checklist.yearsYou)} of experience.`, muted: true });
   }
 
-  if (result.years.length) {
-    b.push({ kind: 'h2', text: 'Experience the posting asks for' });
-    result.years.forEach(y => b.push({ kind: 'li', text: y }));
-  }
   if (result.weakPhrases.length) {
     b.push({ kind: 'h2', text: 'Weak phrases to replace' });
     b.push({ kind: 'p', text: result.weakPhrases.map(w => `"${w}"`).join(', ') });
   }
-  b.push({ kind: 'gap' });
-
-  // ---- Part 2: posting ----
-  b.push({ kind: 'h1', text: 'Part 2: Job posting' });
-  b.push({ kind: 'p', text: 'Cleaned by Snipfit: job-board text such as "Easy Apply", salary widgets and company boilerplate is removed.', muted: true });
-  b.push({ kind: 'raw', text: r.posting.trim() });
-  b.push({ kind: 'gap' });
-
-  // ---- Part 3: resume ----
-  b.push({ kind: 'h1', text: 'Part 3: Current resume' });
-  b.push({ kind: 'p', text: 'Exactly as the person has it now, in the plain-text format described above.', muted: true });
-  b.push({ kind: 'raw', text: r.resume.trim() });
-  b.push({ kind: 'gap' });
-  b.push({ kind: 'p', text: 'End of brief. AI assistant: now follow the instructions at the top.', muted: true });
+  if (result.overused.length) {
+    b.push({ kind: 'h2', text: 'Words repeated a lot' });
+    b.push({ kind: 'p', text: result.overused.map(o => `${o.word} (${o.count}x)`).join(', ') });
+  }
+  if (result.matched.length) {
+    b.push({ kind: 'h2', text: `Already in the resume (${result.matched.length})` });
+    b.push({ kind: 'p', text: result.matched.map(t => `${t.name}${t.inRequirements ? ' *' : ''}`).join(', ') + (result.matched.some(t => t.inRequirements) ? '   (* = in the requirements)' : '') });
+  }
   return b;
 }
 
@@ -150,8 +117,8 @@ const PAGE_W = 612, PAGE_H = 792, MARGIN = 54;
 
 export async function buildReportPdf(r: ReportInput): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
-  pdf.setTitle(`Resume tailoring brief: ${r.jobTitle}`);
-  pdf.setSubject('Resume, job posting and match report, with instructions for an AI assistant');
+  pdf.setTitle(`Match report: ${r.jobTitle}`);
+  pdf.setSubject('Job posting, resume and match report');
   pdf.setCreator('Snipfit');
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -228,11 +195,11 @@ export async function buildReportPdf(r: ReportInput): Promise<Uint8Array> {
 
   // Page numbers.
   const pages = pdf.getPages();
-  pages.forEach((p, i) => p.drawText(`Snipfit tailoring brief  ·  page ${i + 1} of ${pages.length}`.replace('·', '-'), { x: MARGIN, y: 28, size: 8, font: regular, color: muted }));
+  pages.forEach((p, i) => p.drawText(`Snipfit match report - page ${i + 1} of ${pages.length}`, { x: MARGIN, y: 28, size: 8, font: regular, color: muted }));
   return pdf.save();
 }
 
 export function reportFileName(jobTitle: string): string {
-  const base = `Snipfit AI brief - ${jobTitle || 'job'}`.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  const base = `Snipfit report - ${jobTitle || 'job'}`.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim();
   return `${base.slice(0, 90)}.pdf`;
 }

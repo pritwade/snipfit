@@ -9,7 +9,7 @@ import ResumePreview, { DownloadButtons } from './ResumePreview';
 import PageEditor from './PageEditor';
 import StylePanel from './StylePanel';
 import LinksCard from './LinksCard';
-import AIBriefCard from './AIBriefCard';
+import ReportCard from './ReportCard';
 
 interface Props {
   jobTitle: string;
@@ -89,13 +89,12 @@ export default function EditPage(p: Props) {
 
           {side === 'tailor' && (
             <>
-              <AIBriefCard
+              <ReportCard
                 jobTitle={p.jobTitle}
                 posting={p.postingText}
                 resume={p.resume}
                 result={p.result}
                 checklist={p.checklist}
-                onPasteBack={() => setTab('text')}
               />
 
               <div className="card">

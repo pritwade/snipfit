@@ -6,7 +6,7 @@ import Welcome from './Welcome';
 import ShareCard from './ShareCard';
 import { buildChecklist } from './lib/requirements';
 import EditPage from './EditPage';
-import AIBriefCard from './AIBriefCard';
+import ReportCard from './ReportCard';
 import LinksCard from './LinksCard';
 import SaveDialog, { type SaveFields } from './SaveDialog';
 import TrackerPage from './TrackerPage';
@@ -459,7 +459,7 @@ export default function App() {
                   </button>
                 </div>
 
-                <AIBriefCard jobTitle={jobTitle} posting={keptText(cleaned)} resume={resume} result={result} checklist={checklist} />
+                <ReportCard jobTitle={jobTitle} posting={keptText(cleaned)} resume={resume} result={result} checklist={checklist} />
 
                 {checklist && (
                   <RequirementsCard checklist={checklist} onPick={name => { if (result.missing.some(m => m.name === name)) setSelected(name); }} />

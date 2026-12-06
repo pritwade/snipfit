@@ -542,8 +542,6 @@ a.logo:hover { opacity: 0.8; }
 .start-over { color: var(--muted); }
 .start-over:hover { color: var(--bad); }
 
-/* AI brief */
-.ai-brief h3 { margin-top: 0; }
-.brief-steps { margin: 10px 0 0; padding-left: 20px; }
-.brief-steps li { margin: 3px 0; }
-.ai-brief .at-foot { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+/* Report download */
+.report-card h3 { margin-top: 0; }
+.report-card .at-foot { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
