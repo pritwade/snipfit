@@ -117,3 +117,11 @@ describe('match', () => {
     expect(result.years.some(y => y.includes('3+ years'))).toBe(true);
   });
 });
+
+describe('company names', () => {
+  it('does not list the company name as a missing keyword', () => {
+    const jd = `Data Analyst\nUline · Pleasant Prairie, WI\nResponsibilities\n- Partner with Uline buyers on reporting\n- Build reports that help Uline teams\n- Share findings with Uline leaders\nRequirements\n- SQL and Excel`;
+    const r = match(cleanJD(jd), 'Skills: SQL');
+    expect([...r.missing, ...r.matched].map(t => t.name.toLowerCase())).not.toContain('uline');
+  });
+});

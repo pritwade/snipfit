@@ -147,6 +147,8 @@ export function match(clean: CleanResult, resume: string): MatchResult {
   }
 
   for (const { term, count } of extraKeywords(jdNorm, aliasSet)) {
+    if (!term.includes(' ') && isProperNoun(jdRaw, term)) continue; // company or place names, e.g. "Uline", "Toronto"
+
     const inReq = reqNorm ? countPhrase(reqNorm, term) > 0 : false;
     const resumeCount = countPhrase(resNorm, term);
     const weight = 1 + Math.min(count - 2, 2) * 0.25;
@@ -194,4 +196,17 @@ export function mentions(lines: string[], term: Term): string[] {
     if (out.length >= 3) break;
   }
   return out;
+}
+
+// A single word the posting always capitalises, even mid-sentence, is a name (company, city), not a skill.
+function isProperNoun(raw: string, word: string): boolean {
+  const re = new RegExp(`(^|[^A-Za-z0-9])(${escapeRe(word)})(?![A-Za-z0-9])`, 'gi');
+  let midSentence = false;
+  for (const m of raw.matchAll(re)) {
+    const found = m[2];
+    if (found[0] !== found[0].toUpperCase()) return false; // written in lowercase somewhere
+    const before = raw.slice(Math.max(0, (m.index ?? 0) - 3), (m.index ?? 0) + m[1].length);
+    if (/[a-z,]\s*$/.test(before)) midSentence = true;
+  }
+  return midSentence;
 }

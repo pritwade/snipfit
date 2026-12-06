@@ -102,8 +102,16 @@ export function whereItFits(term: Term): { place: string; tip: string; canAddToS
   }
 }
 
-// A sensible default name for a saved version, from the posting's first line.
+// A sensible default name for a saved version: the job title near the top of the posting.
+// Postings pasted from job sites often start with pay, job type or location, so those lines are skipped.
+const ROLE_WORDS = /\b(analyst|engineer|developer|manager|scientist|designer|consultant|specialist|coordinator|associate|administrator|architect|officer|lead|intern|assistant|representative|technician|director|accountant|advisor|strategist|programmer|tester|writer|editor|nurse|teacher|agent|clerk|supervisor|planner|researcher|owner|head of)\b/i;
+const NOT_A_TITLE = /\$|\bpay\b|salary|per (year|hour|annum)|\/(yr|hr)\b|full[- ]?time|part[- ]?time|contract|permanent|hybrid|remote|on-?site|applicants?|posted|ago\b|easy apply|^save$|^apply|job description|^about\b|benefits/i;
+
 export function guessJobTitle(jd: string): string {
-  const first = jd.split('\n').map(l => l.trim()).find(l => l && l.length <= 80 && !/^(about|job description)/i.test(l));
-  return first ? first.replace(/[·|].*$/, '').trim().slice(0, 60) : 'Untitled job';
+  // Cut "Data Analyst · Company · City" or "Data Analyst | Company" down to the title part.
+  const lines = jd.split('\n').map(l => l.trim().replace(/\s*[·•|].*$/, '').trim()).filter(Boolean).slice(0, 20);
+  const usable = lines.filter(l => l.length <= 80 && !NOT_A_TITLE.test(l));
+  const role = usable.find(l => ROLE_WORDS.test(l) && l.split(/\s+/).length <= 8);
+  const pick = role ?? usable[0] ?? lines[0];
+  return pick ? pick.replace(/\s[-–]\s.*$/, '').trim().slice(0, 60) : 'Untitled job';
 }

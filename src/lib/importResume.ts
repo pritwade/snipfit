@@ -1,3 +1,5 @@
+import { isHeading as isSectionHeading } from './resumeModel';
+
 // Reads a resume file in the browser and returns its text. The file never leaves the device.
 // The PDF and Word readers are loaded only when someone uploads a file, to keep the page fast.
 
@@ -56,16 +58,24 @@ export function unwrap(text: string): string {
 
   const out: string[] = [];
   let lastRawLen = 0; // length of the previous line as it was in the PDF, before joining
-  for (const raw of lines) {
-    const line = raw.trim();
+  for (let li = 0; li < lines.length; li++) {
+    const line = lines[li].trim();
     const prev = out.length ? out[out.length - 1] : '';
     let join = false;
     if (line && prev && !BULLET.test(line)) {
       // Strong signs the sentence continues: the line before ended mid-phrase, or this one starts lowercase.
       const strong = /^[a-z(]/.test(line) || /[,\-–&/]$|\b(and|or|of|the|to|for|with|in|across|by)$/i.test(prev);
-      // Weak sign: the line before ran to full width. Not for headings or "Company | Role | Dates" lines.
-      const weak = lastRawLen >= fullWidth * 0.75 && !/[.:!?]$/.test(prev) && !looksLikeHeading(line) && (line.match(/\|/g) ?? []).length < 2;
-      join = strong || weak;
+      // Weak sign: the line before ran to full width. Not for real section headings or "Company | Role | Dates" lines.
+      // Inside a bullet, a short Title Case line ("Monitoring", "Transformation, Data Reconciliation") is the
+      // rest of that bullet, so only known headings or ALL CAPS lines stop the join there.
+      const inBullet = BULLET.test(prev);
+      const headingLike = isSectionHeading(line) || (!inBullet && looksLikeHeading(line));
+      const weak = lastRawLen >= fullWidth * 0.75 && !/[.:!?]$/.test(prev) && !headingLike && (line.match(/\|/g) ?? []).length < 2;
+      // A short leftover fragment between two bullets ("Monitoring") belongs to the bullet above.
+      const next = lines.slice(li + 1).find(l => l.trim())?.trim() ?? '';
+      const fragment = inBullet && !isSectionHeading(line) && line.split(/\s+/).length <= 3 && !line.includes('|') &&
+        (!next || BULLET.test(next) || isSectionHeading(next));
+      join = strong || weak || fragment;
     }
     if (join) {
       out[out.length - 1] = /[a-z]-$/i.test(prev) ? prev + line : `${prev} ${line}`;
@@ -79,7 +89,7 @@ export function unwrap(text: string): string {
 
 function looksLikeHeading(line: string): boolean {
   const words = line.split(/\s+/);
-  if (words.length > 5 || /[.,:;]$/.test(line)) return false;
+  if (words.length > 5 || /[.,:;]/.test(line)) return false; // headings don't contain commas
   if (line === line.toUpperCase() && /[A-Z]/.test(line)) return true;
   return words.every(w => /^[A-Z&]/.test(w) || ['and', 'of', '&'].includes(w));
 }

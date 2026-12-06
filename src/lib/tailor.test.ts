@@ -53,3 +53,12 @@ describe('addToSkills with categories', () => {
     expect(addToSkills(r, 'Snowflake', 'Tools & tech')).toContain('Education\nHumber Polytechnic');
   });
 });
+
+describe('guessJobTitle on pasted job-site pages', () => {
+  it('skips pay and job type lines', () => {
+    expect(guessJobTitle('Pay from $90,000 to $120,000 per year\nFull-time\nData Analyst\nUline · Pleasant Prairie, WI')).toBe('Data Analyst');
+  });
+  it('prefers a line with a role word', () => {
+    expect(guessJobTitle('Uline\nPleasant Prairie, WI\nSenior Business Intelligence Analyst\nAbout the job')).toBe('Senior Business Intelligence Analyst');
+  });
+});

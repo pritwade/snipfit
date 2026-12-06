@@ -38,3 +38,32 @@ describe('unwrap', () => {
     expect(out).toContain('• Analytics: Customer Segmentation, RFM Analysis, Promotional Analysis, Customer Engagement, Revenue Drivers');
   });
 });
+
+describe('unwrap inside skill bullets', () => {
+  const pdfText = [
+    'Technical Skills',
+    '• Data Analysis & Statistics: Exploratory Data Analysis (EDA), Descriptive Statistics, Statistical Analysis,',
+    'Hypothesis Testing, Trend Analysis, Cohort Analysis, Customer Segmentation, Variance Analysis, Root-',
+    'Cause Analysis, KPI',
+    'Monitoring',
+    '• SQL & Databases: SQL, Joins, CTEs, Window Functions, Subqueries, Aggregations, Data Extraction, Data',
+    'Transformation, Data Reconciliation, Relational Databases',
+    '• Programming & Automation: Python, Pandas, NumPy, Data Cleaning, Data Validation, Data Manipulation,',
+    'Reporting Automation, Jupyter Notebook',
+    'Professional Experience',
+  ].join('\n');
+  const out = unwrap(pdfText).split('\n');
+
+  it('keeps a one-word wrap like "Monitoring" in its bullet', () => {
+    expect(out.find(l => l.includes('KPI'))).toMatch(/KPI Monitoring$/);
+    expect(out).not.toContain('Monitoring');
+  });
+
+  it('keeps a Title Case wrap with commas in its bullet', () => {
+    expect(out).toContain('• SQL & Databases: SQL, Joins, CTEs, Window Functions, Subqueries, Aggregations, Data Extraction, Data Transformation, Data Reconciliation, Relational Databases');
+  });
+
+  it('still starts a new section at a real heading', () => {
+    expect(out.at(-1)).toBe('Professional Experience');
+  });
+});
