@@ -205,6 +205,22 @@ export default function App() {
     go('home');
   };
 
+  // Clears the current posting and resume and goes back to the welcome screen.
+  // Saved applications are kept; they're only removed from My applications or the Privacy page.
+  const startOver = () => {
+    if ((jd.trim() || resume.trim()) && !window.confirm('Clear the job posting and resume and start over? Your saved applications stay in My applications.')) return;
+    setJd('');
+    setResume('');
+    setFileName('');
+    setEditing(false);
+    setActiveId(null);
+    setUpload({ state: 'idle' });
+    resetJobState();
+    saveDraft('', '');
+    go('home');
+    window.scrollTo(0, 0);
+  };
+
   const saveInitial: SaveFields = active
     ? { company: active.company, position: active.position, status: active.status, postingUrl: active.postingUrl }
     : { company: guessCompany(jd), position: guessJobTitle(jd), status: 'not_applied', postingUrl: '' };
@@ -273,9 +289,16 @@ export default function App() {
             </button>
           </nav>
         </div>
-        <button className="privacy" onClick={() => go('privacy')} title="How Snipfit keeps your resume private">
-          Runs in your browser. Nothing is uploaded.
-        </button>
+        <div className="top-right">
+          {(jd.trim() || resume.trim()) && (
+            <button className="link small start-over" onClick={startOver} title="Clear the posting and resume and start fresh">
+              Start over
+            </button>
+          )}
+          <button className="privacy" onClick={() => go('privacy')} title="How Snipfit keeps your resume private">
+            Runs in your browser. Nothing is uploaded.
+          </button>
+        </div>
       </header>
 
       {route === 'home' && !jd.trim() && !resume.trim() && (

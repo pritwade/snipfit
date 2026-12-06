@@ -538,3 +538,6 @@ a.logo:hover { opacity: 0.8; }
 .edit-left { display: flex; align-items: center; gap: 16px; }
 .small-logo { font-size: 21px; font-weight: 600; letter-spacing: -0.5px; }
 .small-logo b { color: var(--accent); }
+.top-right { display: flex; align-items: center; gap: 16px; }
+.start-over { color: var(--muted); }
+.start-over:hover { color: var(--bad); }
