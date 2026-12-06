@@ -6,6 +6,7 @@ import {
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { fromEditDoc, parseResume, toEditDoc, toText, uid, type EditDoc, type EditSection, type Item } from './lib/resumeModel';
+import { parseLinks } from './lib/links';
 import { FONT_NAMES, GAP_FACTOR, LINE_FACTOR, clampMargin, toInches, type Margins, type ResumeStyle } from './lib/style';
 
 const PX_PER_PT = 96 / 72;
@@ -378,9 +379,25 @@ function Editable({ value, onChange, className = '', placeholder, autoFocus, onK
   onKeyDown?: (e: KeyboardEvent<HTMLElement>) => void;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
+  const hasLinks = (v: string) => parseLinks(v).some(s => s.url);
+
+  // Not editing: links show as blue text. Editing: the raw [text](url) form, so the address can be changed.
+  const showFormatted = (el: HTMLElement, v: string) => {
+    if (!hasLinks(v)) { if (el.textContent !== v) el.textContent = v; return; }
+    el.replaceChildren(...parseLinks(v).map(s => {
+      if (!s.url) return document.createTextNode(s.text);
+      const a = document.createElement('span');
+      a.className = 'p-link';
+      a.title = `${s.url.replace(/^mailto:/, '')} (click to edit, Ctrl/Cmd-click to open)`;
+      a.dataset.url = s.url;
+      a.textContent = s.text;
+      return a;
+    }));
+  };
+
   useLayoutEffect(() => {
     const el = ref.current;
-    if (el && document.activeElement !== el && el.textContent !== value) el.textContent = value;
+    if (el && document.activeElement !== el) showFormatted(el, value);
   }, [value]);
   useEffect(() => {
     if (autoFocus && ref.current) {
@@ -403,6 +420,26 @@ function Editable({ value, onChange, className = '', placeholder, autoFocus, onK
       aria-label={placeholder}
       data-placeholder={placeholder}
       spellCheck
+      onMouseDown={e => {
+        // Ctrl/Cmd-click opens a link instead of editing it.
+        const url = (e.target as HTMLElement).dataset?.url;
+        if (url && (e.metaKey || e.ctrlKey)) {
+          e.preventDefault();
+          window.open(url, '_blank', 'noopener');
+        }
+      }}
+      onFocus={e => {
+        const el = e.currentTarget;
+        if (hasLinks(value) && el.textContent !== value) {
+          el.textContent = value; // show [text](url) while editing
+          const r = document.createRange();
+          r.selectNodeContents(el);
+          r.collapse(false);
+          window.getSelection()?.removeAllRanges();
+          window.getSelection()?.addRange(r);
+        }
+      }}
+      onBlur={e => showFormatted(e.currentTarget, value)}
       onInput={e => onChange((e.currentTarget.textContent ?? '').replace(/\n/g, ' '))}
       onKeyDown={e => {
         if (e.key === 'Enter' && !onKeyDown) e.preventDefault();

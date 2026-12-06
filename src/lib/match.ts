@@ -3,6 +3,7 @@
 
 import type { CleanResult } from './cleanJD';
 import { SKILLS, type SkillGroup } from './skills';
+import { stripLinks } from './links';
 
 export interface Term {
   name: string;
@@ -123,7 +124,8 @@ function extraKeywords(normJD: string, skillAliasSet: Set<string>): { term: stri
   return kept;
 }
 
-export function match(clean: CleanResult, resume: string): MatchResult {
+export function match(clean: CleanResult, resumeText: string): MatchResult {
+  const resume = stripLinks(resumeText); // match on what a reader sees, not link addresses
   const kept = clean.sections.filter(s => s.keep);
   const reqRaw = kept.filter(s => s.kind === 'requirements').map(s => s.lines.join('\n')).join('\n');
   const jdRaw = kept.map(s => [s.heading, ...s.lines].join('\n')).join('\n');

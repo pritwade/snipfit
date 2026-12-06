@@ -4,6 +4,7 @@ import type { CleanResult } from './cleanJD';
 import { countPhrase, isContentWord, norm, skillCount, tokens } from './match';
 import { SKILLS } from './skills';
 import { parseResume, toEditDoc } from './resumeModel';
+import { stripLinks } from './links';
 
 export type ReqStatus = 'met' | 'partial' | 'missing';
 
@@ -31,7 +32,8 @@ const PREFERRED_HEADING = /nice to have|nice-to-have|preferred|asset|bonus/i;
 // Lines in a job section that read like requirements even without a "Requirements" heading.
 const REQUIREMENT_LIKE = /\b(\d+\+?\s*years?|experience (with|in)|proficien|knowledge of|familiar|degree|bachelor|diploma|certif|ability to|strong .* skills|must have|required)\b/i;
 
-export function buildChecklist(clean: CleanResult, resume: string): Checklist {
+export function buildChecklist(clean: CleanResult, resumeText: string): Checklist {
+  const resume = stripLinks(resumeText);
   const kept = clean.sections.filter(s => s.keep);
   let lines: { text: string; preferred: boolean }[] = kept
     .filter(s => s.kind === 'requirements')

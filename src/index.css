@@ -372,3 +372,6 @@ button.mini.lack:hover { outline: 1px solid var(--missing-ink); }
 .fit-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .fit-ok { color: var(--good); }
 .fit-fail { color: #8a5a00; }
+
+/* Links on the page editor */
+.p-link { color: #1a4f8b; text-decoration: underline; text-decoration-color: rgba(26,79,139,0.35); text-underline-offset: 2px; }

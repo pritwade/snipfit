@@ -25,3 +25,20 @@ describe('fitToOnePage', () => {
     expect(await fitToOnePage(parseResume(resume(90)), DEFAULT_STYLE)).toBeNull();
   });
 });
+
+import { PDFDocument, PDFName, PDFDict, PDFArray, PDFString } from 'pdf-lib';
+import { buildPdf } from './exportPdf';
+
+describe('links in the PDF', () => {
+  it('adds a clickable link for [text](url), bare addresses and emails', async () => {
+    const doc = parseResume('Jane Doe\nToronto | [LinkedIn](https://linkedin.com/in/jane) | jane@x.com\nProjects\n• Dashboard at github.com/jane/dash');
+    const pdf = await PDFDocument.load(await buildPdf(doc));
+    const annots = pdf.getPage(0).node.lookup(PDFName.of('Annots'), PDFArray);
+    const urls = annots.asArray().map(ref => {
+      const a = pdf.context.lookup(ref, PDFDict);
+      const action = a.lookup(PDFName.of('A'), PDFDict);
+      return (action.lookup(PDFName.of('URI')) as PDFString).decodeText();
+    });
+    expect(urls).toEqual(['https://linkedin.com/in/jane', 'mailto:jane@x.com', 'https://github.com/jane/dash']);
+  });
+});

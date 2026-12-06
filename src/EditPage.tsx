@@ -141,7 +141,10 @@ export default function EditPage(p: Props) {
 
           {tab === 'page' && (
             <>
-              <p className="muted small doc-hint">Click any text to edit it. Drag ⋮⋮ to move a section or a line. Enter adds a bullet below.</p>
+              <p className="muted small doc-hint">
+                Click any text to edit it. Drag ⋮⋮ to move a section or a line. Enter adds a bullet below.
+                Links show in blue: click one to edit it as [text](https://…), or Ctrl/Cmd-click to open it.
+              </p>
               <PageEditor resume={p.resume} onChange={p.setResume} style={style} onMargins={m => setStyle({ ...style, margins: m })} />
             </>
           )}
@@ -151,6 +154,7 @@ export default function EditPage(p: Props) {
               <p className="muted small doc-hint">
                 {wordCount(p.resume)} words. First line = your name, next = contact details. Short lines like "Experience" become headings.
                 "Company | Role | Jan 2024 – Present" puts dates on the right. Lines starting with • or - become bullets.
+                Links: [LinkedIn](https://linkedin.com/in/you). Web and email addresses become links on their own.
               </p>
               <textarea className="editor" value={p.resume} onChange={e => p.setResume(e.target.value)} spellCheck aria-label="Your resume" />
             </>

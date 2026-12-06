@@ -1,4 +1,5 @@
 import { isHeading as isSectionHeading } from './resumeModel';
+import { linkMarkup } from './links';
 
 // Reads a resume file in the browser and returns its text. The file never leaves the device.
 // The PDF and Word readers are loaded only when someone uploads a file, to keep the page fast.
@@ -24,13 +25,39 @@ async function readPdf(data: ArrayBuffer): Promise<string> {
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p);
     const content = await page.getTextContent();
-    let text = '';
+    // Clickable areas on the page. Text that sits inside one becomes a link.
+    const links = (await page.getAnnotations())
+      .filter((a: { subtype?: string; url?: string }) => a.subtype === 'Link' && a.url)
+      .map((a: { rect: number[]; url: string }) => ({ rect: a.rect, url: a.url }));
+    const linkAt = (x: number, y: number) =>
+      links.find(l => x >= l.rect[0] - 2 && x <= l.rect[2] + 2 && y >= l.rect[1] - 2 && y <= l.rect[3] + 2)?.url;
+
+    const lines: { str: string; url?: string }[][] = [[]];
     for (const item of content.items) {
       if (!('str' in item)) continue;
-      text += item.str;
-      text += item.hasEOL ? '\n' : item.str && !item.str.endsWith(' ') ? ' ' : '';
+      const [, , , , x, y] = item.transform as number[];
+      const sep = item.hasEOL ? '' : item.str && !item.str.endsWith(' ') ? ' ' : '';
+      const line = lines[lines.length - 1];
+      if (!links.length || !item.str.trim()) {
+        line.push({ str: item.str + sep });
+      } else {
+        // One text piece can hold a whole line ("Toronto | LinkedIn | GitHub"), with a link over just one word.
+        // Estimate where each word sits and give each word the link under its middle.
+        const perChar = (item.width ?? 0) / Math.max(1, item.str.length);
+        let pos = 0;
+        for (const tok of item.str.split(/(\s+)/)) {
+          if (!tok) continue;
+          const mid = x + (pos + tok.length / 2) * perChar;
+          // Separators like "|" or "," are never part of a link.
+          const linkable = /[A-Za-z0-9]/.test(tok);
+          line.push({ str: tok, url: linkable ? linkAt(mid, y + (item.height ?? 0) / 3) : undefined });
+          pos += tok.length;
+        }
+        if (sep) line.push({ str: sep });
+      }
+      if (item.hasEOL) lines.push([]);
     }
-    pages.push(text);
+    pages.push(lines.map(joinPieces).join('\n'));
   }
   const text = unwrap(tidy(pages.join('\n')));
   if (text.replace(/\s/g, '').length < 50) {
@@ -41,9 +68,51 @@ async function readPdf(data: ArrayBuffer): Promise<string> {
 
 async function readDocx(data: ArrayBuffer): Promise<string> {
   const mammoth = (await import('mammoth')).default;
-  const { value } = await mammoth.extractRawText({ arrayBuffer: data });
-  // Word puts a blank line after every paragraph; drop those so the text reads like the resume.
-  return tidy(value.replace(/\n\n/g, '\n'));
+  // HTML keeps what plain text loses: links and list bullets.
+  const { value } = await mammoth.convertToHtml({ arrayBuffer: data });
+  return tidy(htmlToResumeText(value));
+}
+
+// Joins the pieces of one PDF line, writing linked runs as [text](url).
+function joinPieces(raw: { str: string; url?: string }[]): string {
+  // A space between two words of the same link belongs to that link ("My Portfolio").
+  const pieces = raw.map((p, k) =>
+    !p.url && !p.str.trim() && raw[k - 1]?.url && raw[k - 1]?.url === raw[k + 1]?.url ? { ...p, url: raw[k - 1].url } : p,
+  );
+  let out = '';
+  let i = 0;
+  while (i < pieces.length) {
+    const url = pieces[i].url;
+    let run = '';
+    while (i < pieces.length && pieces[i].url === url) run += pieces[i++].str;
+    if (!url) { out += run; continue; }
+    const lead = run.match(/^\s*/)![0];
+    const trail = run.match(/\s*$/)![0];
+    out += lead + linkMarkup(run.trim(), url) + trail;
+  }
+  return out;
+}
+
+// Turns Word's HTML (from mammoth) into resume text: paragraphs on their own lines,
+// list items as bullets, and links as [text](url).
+export function htmlToResumeText(html: string): string {
+  const decode = (s: string) =>
+    s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+      .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
+  return decode(
+    html
+      .replace(/<a [^>]*href="([^"]*)"[^>]*>(.*?)<\/a>/gi, (_, href, inner) => linkMarkup(decode(inner.replace(/<[^>]+>/g, '')), decode(href)))
+      .replace(/<li[^>]*>/gi, '\n• ')
+      .replace(/<\/li>/gi, '')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|h[1-6]|tr|div|ul|ol)>/gi, '\n')
+      .replace(/<\/t[dh]>/gi, ' | ')
+      .replace(/<[^>]+>/g, ''),
+  )
+    .split('\n')
+    .map(l => l.replace(/\s*\|\s*$/, '').trim())
+    .filter(Boolean) // Word adds space between paragraphs; the resume layout handles spacing itself
+    .join('\n');
 }
 
 const BULLET = /^\s*([•\-*–·▪●◦]|\d+[.)])\s+/;

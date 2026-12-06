@@ -67,3 +67,19 @@ describe('unwrap inside skill bullets', () => {
     expect(out.at(-1)).toBe('Professional Experience');
   });
 });
+
+import { htmlToResumeText } from './importResume';
+
+describe('htmlToResumeText (Word files)', () => {
+  const html = '<p><strong>Jane Doe</strong></p><p>Toronto | <a href="https://www.linkedin.com/in/jane">LinkedIn</a> | <a href="mailto:jane@x.com">jane@x.com</a></p><h2>Experience</h2><ul><li>Built &amp; shipped dashboards</li><li>Wrote SQL</li></ul>';
+  const out = htmlToResumeText(html).split('\n').filter(Boolean);
+
+  it('keeps hidden links as [text](url) and plain ones as they are', () => {
+    expect(out[1]).toBe('Toronto | [LinkedIn](https://www.linkedin.com/in/jane) | jane@x.com');
+  });
+
+  it('turns list items into bullets', () => {
+    expect(out).toContain('• Built & shipped dashboards');
+    expect(out).toContain('• Wrote SQL');
+  });
+});
