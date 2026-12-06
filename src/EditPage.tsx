@@ -50,7 +50,10 @@ export default function EditPage(p: Props) {
   return (
     <div className="page edit-page">
       <header className="edit-top">
-        <button className="link back" onClick={p.onBack}>← Back</button>
+        <div className="edit-left">
+          <a className="logo small-logo" href="#/" onClick={e => { e.preventDefault(); p.onBack(); }} aria-label="Snipfit home">snip<b>fit</b></a>
+          <button className="link back" onClick={p.onBack}>← Back</button>
+        </div>
         <div className="edit-title">
           <span className="muted small">Tailoring your resume for</span>
           <strong>{p.jobTitle || 'this job'}</strong>

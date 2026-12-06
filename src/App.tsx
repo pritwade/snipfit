@@ -265,7 +265,7 @@ export default function App() {
     <div className="page">
       <header className="top">
         <div className="brand">
-          <span className="logo">snip<b>fit</b></span>
+          <a className="logo" href="#/" onClick={e => { e.preventDefault(); go('home'); }} aria-label="Snipfit home">snip<b>fit</b></a>
           <nav className="nav" aria-label="Main">
             <button className={route === 'home' ? 'on' : ''} onClick={() => go('home')}>Match</button>
             <button className={route === 'tracker' ? 'on' : ''} onClick={() => go('tracker')}>
