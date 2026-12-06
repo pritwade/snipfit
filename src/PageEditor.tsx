@@ -8,6 +8,11 @@ import { CSS } from '@dnd-kit/utilities';
 import { fromEditDoc, parseResume, toEditDoc, toText, uid, type EditDoc, type EditSection, type Item } from './lib/resumeModel';
 import { FONT_NAMES, GAP_FACTOR, LINE_FACTOR, clampMargin, toInches, type Margins, type ResumeStyle } from './lib/style';
 
+const PX_PER_PT = 96 / 72;
+const PAGE_H_PX = 1056; // 11 inches at 96 dpi
+const PAGE_GAP_PX = 32; // grey space between pages
+const PAGE_STRIDE = PAGE_H_PX + PAGE_GAP_PX;
+
 // The on-page editor: click any text to change it, drag ⋮⋮ handles to reorder sections and lines.
 // Layout stays one column, so ATS systems still read it top to bottom.
 
@@ -160,7 +165,8 @@ export default function PageEditor({ resume, onChange, style, onMargins }: Props
   const wrap = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
-  const [pageBreaks, setPageBreaks] = useState<number[]>([]);
+  const [pushes, setPushes] = useState<Record<string, number>>({});
+  const [pageCount, setPageCount] = useState(1);
   useEffect(() => {
     const el = wrap.current;
     if (!el) return;
@@ -168,18 +174,38 @@ export default function PageEditor({ resume, onChange, style, onMargins }: Props
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  // Dashed lines where a new page will roughly start in the PDF. Measured after each render;
-  // state only changes when the lines move, so this can't loop.
+  // Pagination: anything that would cross the bottom margin moves to the top of the next page,
+  // and a section heading moves together with its first line. Measured after each render;
+  // state only changes when the result changes, so this settles instead of looping.
   useLayoutEffect(() => {
-    const el = pageRef.current;
-    if (!el || !zoom) return;
-    const ptToPx = 96 / 72;
-    const usable = (792 - m.top - m.bottom) * ptToPx;
-    const top = m.top * ptToPx;
-    const h = el.getBoundingClientRect().height / zoom; // unzoomed page height
-    const lines: number[] = [];
-    for (let y = top + usable; y < h - 20; y += usable) lines.push(Math.round(y));
-    setPageBreaks(prev => (prev.join() === lines.join() ? prev : lines));
+    const paper = pageRef.current;
+    if (!paper || !zoom) return;
+    const pr = paper.getBoundingClientRect();
+    const topM = m.top * PX_PER_PT;
+    const botM = m.bottom * PX_PER_PT;
+    const units = [...paper.querySelectorAll<HTMLElement>('[data-unit]')].map(el => {
+      const r = el.getBoundingClientRect();
+      return { id: el.dataset.unit!, heading: el.dataset.kind === 'heading', top: (r.top - pr.top) / zoom, h: r.height / zoom };
+    });
+    const next: Record<string, number> = {};
+    let oldSum = 0; // pushes already applied above (and on) this unit
+    let extra = 0; // pushes decided in this pass
+    let lastBottom = 0;
+    units.forEach((u, i) => {
+      oldSum += pushes[u.id] ?? 0;
+      let top = u.top - oldSum + extra;
+      const h = u.heading && units[i + 1] ? u.h + units[i + 1].h : u.h; // keep heading with its first line
+      const page = Math.floor(top / PAGE_STRIDE);
+      const pageTop = page * PAGE_STRIDE;
+      let push = 0;
+      if (page > 0 && top < pageTop + topM) push = pageTop + topM - top; // landed in the gap or top margin
+      else if (top + h > pageTop + PAGE_H_PX - botM && top > pageTop + topM + 1) push = (page + 1) * PAGE_STRIDE + topM - top;
+      if (push > 0.5) { next[u.id] = Math.round(push); extra += Math.round(push); top += Math.round(push); }
+      lastBottom = Math.max(lastBottom, top + u.h);
+    });
+    const count = Math.max(1, Math.floor(lastBottom / PAGE_STRIDE) + 1);
+    setPushes(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    setPageCount(prev => (prev === count ? prev : count));
   });
 
   const activeItem = activeId && !isSection(activeId) ? sectionOf(activeId)?.items.find(i => i.id === activeId) : null;
@@ -187,7 +213,19 @@ export default function PageEditor({ resume, onChange, style, onMargins }: Props
 
   return (
     <div className="page-editor" ref={wrap}>
-      <div className={`paper ${style.headingRule ? '' : 'no-rule'}`} style={{ ...pageVars, zoom }} ref={pageRef}>
+      <div className="page-label first">Page 1 of {pageCount}</div>
+      <div
+        className={`paper ${style.headingRule ? '' : 'no-rule'}`}
+        style={{ ...pageVars, zoom, minHeight: pageCount * PAGE_STRIDE - PAGE_GAP_PX }}
+        ref={pageRef}
+      >
+        <div className="sheets" aria-hidden="true">
+          {Array.from({ length: pageCount }, (_, k) => (
+            <div key={k} className="sheet" style={{ top: k * PAGE_STRIDE }}>
+              {k > 0 && <span className="page-label gap">Page {k + 1} of {pageCount}</span>}
+            </div>
+          ))}
+        </div>
         <div className="p-head">
           <Editable className="p-name" value={doc.name} placeholder="Your Name" onChange={v => update({ ...doc, name: v })} />
           {doc.contact.map((c, i) => (
@@ -210,6 +248,7 @@ export default function PageEditor({ resume, onChange, style, onMargins }: Props
               <SortableSection
                 key={s.id}
                 section={s}
+                push={pushes[s.id] ?? 0}
                 focusId={focusId}
                 onHeading={v => setSection(s.id, x => ({ ...x, heading: v }))}
                 onRemove={() => removeSection(s.id)}
@@ -220,6 +259,7 @@ export default function PageEditor({ resume, onChange, style, onMargins }: Props
                     <SortableItem
                       key={item.id}
                       item={item}
+                      push={pushes[item.id] ?? 0}
                       autoFocus={focusId === item.id}
                       onChange={patch => setItem(s.id, item.id, patch)}
                       onEnter={() => addItem(s.id, item.id, 'bullet')}
@@ -238,11 +278,7 @@ export default function PageEditor({ resume, onChange, style, onMargins }: Props
 
         <button className="p-add section-add" onClick={addSection}>+ Add section</button>
 
-        <MarginGuides margins={m} zoom={zoom} onChange={onMargins} />
-
-        {pageBreaks.map((y, i) => (
-          <div key={i} className="p-break" style={{ top: y }} aria-hidden="true"><span>Page {i + 2} starts about here</span></div>
-        ))}
+        <MarginGuides margins={m} zoom={zoom} pages={pageCount} onChange={onMargins} />
       </div>
     </div>
   );
@@ -250,8 +286,9 @@ export default function PageEditor({ resume, onChange, style, onMargins }: Props
 
 // ---------- Sections and lines ----------
 
-function SortableSection({ section, focusId, onHeading, onRemove, onAdd, children }: {
+function SortableSection({ section, push, focusId, onHeading, onRemove, onAdd, children }: {
   section: EditSection;
+  push: number;
   focusId: string | null;
   onHeading: (v: string) => void;
   onRemove: () => void;
@@ -259,11 +296,11 @@ function SortableSection({ section, focusId, onHeading, onRemove, onAdd, childre
   children: ReactNode;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: section.id, data: { type: 'section' } });
-  const st: CSSProperties = { transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.35 : 1 };
+  const st = { transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.35 : 1, '--spush': `${push}px` } as CSSProperties;
   return (
     <section ref={setNodeRef} style={st} className="p-section">
       {section.heading !== null ? (
-        <div className="p-heading-row">
+        <div className="p-heading-row" data-unit={section.id} data-kind="heading">
           <button className="grip" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={`Drag to move the ${section.heading} section`} title="Drag to move this section">⋮⋮</button>
           <Editable className="p-heading" value={section.heading} placeholder="Section name" onChange={onHeading} autoFocus={focusId === section.id} />
           <span className="p-tools">
@@ -282,15 +319,16 @@ function SortableSection({ section, focusId, onHeading, onRemove, onAdd, childre
   );
 }
 
-function SortableItem({ item, autoFocus, onChange, onEnter, onRemove }: {
+function SortableItem({ item, push, autoFocus, onChange, onEnter, onRemove }: {
   item: Item;
+  push: number;
   autoFocus: boolean;
   onChange: (patch: Partial<Item>) => void;
   onEnter: () => void;
   onRemove: (focusPrev: boolean) => void;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, data: { type: 'item' } });
-  const st: CSSProperties = { transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.35 : 1 };
+  const st = { transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.35 : 1, '--ipush': `${push}px` } as CSSProperties;
 
   // Enter adds a new bullet below; Backspace on an empty line deletes it.
   const keys = (e: KeyboardEvent<HTMLElement>, isEmpty: boolean) => {
@@ -299,7 +337,7 @@ function SortableItem({ item, autoFocus, onChange, onEnter, onRemove }: {
   };
 
   return (
-    <div ref={setNodeRef} style={st} className={`p-item ${item.kind}`}>
+    <div ref={setNodeRef} style={st} className={`p-item ${item.kind}`} data-unit={item.id}>
       <button className="grip" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label="Drag to move this line" title="Drag to move this line">⋮⋮</button>
       {item.kind === 'entry' ? (
         <div className="p-entry">
@@ -380,9 +418,8 @@ function Editable({ value, onChange, className = '', placeholder, autoFocus, onK
 // ---------- Margin guides you can drag ----------
 
 type Side = keyof Margins;
-const PX_PER_PT = 96 / 72;
 
-function MarginGuides({ margins, zoom, onChange }: { margins: Margins; zoom: number; onChange: (m: Margins) => void }) {
+function MarginGuides({ margins, zoom, pages, onChange }: { margins: Margins; zoom: number; pages: number; onChange: (m: Margins) => void }) {
   const [drag, setDrag] = useState<Side | null>(null);
   const start = useRef<{ x: number; y: number; m: Margins } | null>(null);
 
@@ -424,10 +461,14 @@ function MarginGuides({ margins, zoom, onChange }: { margins: Margins; zoom: num
 
   return (
     <div className={`guides ${drag ? 'dragging' : ''}`} aria-hidden={false}>
-      <div className="guide h" style={{ top: px(margins.top) }} />
-      <div className="guide h" style={{ top: 1056 - px(margins.bottom) }} />
-      <div className="guide v" style={{ left: px(margins.left) }} />
-      <div className="guide v" style={{ right: px(margins.right) }} />
+      {Array.from({ length: pages }, (_, k) => (
+        <div key={k}>
+          <div className="guide h" style={{ top: k * PAGE_STRIDE + px(margins.top) }} />
+          <div className="guide h" style={{ top: k * PAGE_STRIDE + PAGE_H_PX - px(margins.bottom) }} />
+          <div className="guide v" style={{ left: px(margins.left), top: k * PAGE_STRIDE, height: PAGE_H_PX }} />
+          <div className="guide v" style={{ right: px(margins.right), top: k * PAGE_STRIDE, height: PAGE_H_PX }} />
+        </div>
+      ))}
       {sides.map(({ side, label }) => {
         const pos: CSSProperties =
           side === 'top' ? { top: px(margins.top), left: '50%' } :

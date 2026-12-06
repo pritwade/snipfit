@@ -313,3 +313,23 @@ textarea.editor { min-height: 520px; height: calc(100vh - 330px); }
 .slider-val { font-variant-numeric: tabular-nums; text-align: right; color: var(--ink); }
 /* Keep guide handles clear of the sticky header when the browser scrolls them into view */
 .guide-handle { scroll-margin-top: 180px; }
+
+/* ===== Separate pages in the page editor ===== */
+.paper { background: transparent; box-shadow: none; border-radius: 0; min-height: 0; }
+.paper > :not(.sheets):not(.guides) { position: relative; z-index: 1; }
+.sheets { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.sheet {
+  position: absolute; left: 0; right: 0; height: 1056px; background: #fff; border-radius: 2px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.12), 0 6px 18px rgba(0,0,0,0.07);
+}
+.page-label { font: 600 11px Inter, system-ui, sans-serif; color: var(--muted); letter-spacing: 0.3px; text-transform: uppercase; }
+.page-label.first { margin: 0 0 6px 2px; }
+.page-label.gap { position: absolute; top: -32px; height: 32px; left: 0; right: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+.guides { z-index: 2; }
+.guide.v { bottom: auto; }
+
+/* Pushes that move a section or a line to the top of the next page */
+.p-section { margin-top: calc(12pt * var(--pg) + var(--spush, 0px)); }
+.p-item.entry { margin-top: calc(5pt * var(--pg) + var(--ipush, 0px)); }
+.p-item.bullet { margin-top: calc(1.5pt * var(--pg) + var(--ipush, 0px)); }
+.p-item.para { margin-top: calc(3pt * var(--pg) + var(--ipush, 0px)); }

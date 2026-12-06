@@ -76,6 +76,7 @@ export async function buildPdf(doc: ResumeDoc, style: ResumeStyle = DEFAULT_STYL
       const indent = b.kind === 'bullet' ? 13 : 0;
       const lines = wrapRuns(runs, TEXT_W - indent, SIZE.body, regular, bold);
       y -= (b.kind === 'bullet' ? 1.5 : 3) * G;
+      if (lines.length <= 6) need(LEAD * lines.length); // keep a short bullet or paragraph on one page, like the editor
       lines.forEach((line, i) => {
         need(LEAD);
         y -= LEAD;
