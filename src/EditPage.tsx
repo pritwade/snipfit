@@ -10,7 +10,7 @@ import PageEditor from './PageEditor';
 import StylePanel from './StylePanel';
 import LinksCard from './LinksCard';
 import AutoTailor from './AutoTailor';
-import type { Level } from './lib/autoTailor';
+import type { Highlight, Level } from './lib/autoTailor';
 
 interface Props {
   jobTitle: string;
@@ -29,7 +29,9 @@ interface Props {
   startScore: number | null;
   onShare: () => void;
   scoreOf: (resume: string) => number;
-  onAutoTailor: (resume: string, added: string[]) => void;
+  onAutoTailor: (resume: string, added: string[], marks: Highlight[]) => void;
+  highlights: Highlight[];
+  onClearHighlights: () => void;
   autoDone: { level: Level; labels: string[] } | null;
   onDismissAuto: () => void;
 }
@@ -103,6 +105,8 @@ export default function EditPage(p: Props) {
                 onUndo={p.onUndo}
                 justDone={p.autoDone}
                 onDismiss={p.onDismissAuto}
+                highlighted={p.highlights.length}
+                onClearHighlights={p.onClearHighlights}
               />
               <div className="card">
                 <h3>Keywords to add one by one</h3>
@@ -180,7 +184,7 @@ export default function EditPage(p: Props) {
               <p className="muted small doc-hint">
                 Click text to edit · drag ⋮⋮ to move · Enter adds a bullet · blue = link (Ctrl/Cmd-click to open)
               </p>
-              <PageEditor resume={p.resume} onChange={p.setResume} style={style} onMargins={m => setStyle({ ...style, margins: m })} />
+              <PageEditor resume={p.resume} onChange={p.setResume} style={style} onMargins={m => setStyle({ ...style, margins: m })} highlights={p.highlights} />
             </>
           )}
 

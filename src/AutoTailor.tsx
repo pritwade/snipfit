@@ -1,17 +1,19 @@
 import { useMemo, useState } from 'react';
 import type { MatchResult } from './lib/match';
-import { planTailor, type Change, type Level } from './lib/autoTailor';
+import { planTailor, spellingHighlights, type Change, type Highlight, type Level } from './lib/autoTailor';
 
 interface Props {
   resume: string;
   result: MatchResult;
   posting: string;
   scoreOf: (resume: string) => number;
-  onApply: (resume: string, added: string[]) => void;
+  onApply: (resume: string, added: string[], marks: Highlight[]) => void; // marks: new or respelled words, to highlight
   canUndo: boolean;
   onUndo: () => void;
   justDone: { level: Level; labels: string[] } | null; // from the one-click button on the main page
   onDismiss: () => void;
+  highlighted: number; // how many words are marked on the page
+  onClearHighlights: () => void;
 }
 
 const LEVEL_NOTE: Record<Level, string> = {
@@ -20,7 +22,7 @@ const LEVEL_NOTE: Record<Level, string> = {
 };
 
 // One card that tailors the resume in one go. Every change is listed and can be unticked first.
-export default function AutoTailor({ resume, result, posting, scoreOf, onApply, canUndo, onUndo, justDone, onDismiss }: Props) {
+export default function AutoTailor({ resume, result, posting, scoreOf, onApply, canUndo, onUndo, justDone, onDismiss, highlighted, onClearHighlights }: Props) {
   const [level, setLevel] = useState<Level>(justDone?.level ?? 'light');
   const [ticked, setTicked] = useState<Set<string>>(new Set()); // skills the user says they have
   const [unticked, setUnticked] = useState<Set<string>>(new Set()); // suggested changes the user turned off
@@ -46,7 +48,8 @@ export default function AutoTailor({ resume, result, posting, scoreOf, onApply, 
 
   const apply = () => {
     const added = adds.filter(isOn).map(c => c.term!);
-    onApply(preview, added);
+    const respelled = spellingHighlights(resume, others.filter(c => c.kind === 'spelling' && isOn(c)));
+    onApply(preview, added, [...added.map(word => ({ word })), ...respelled]);
     setDone(`Applied ${on.size} change${on.size === 1 ? '' : 's'}.`);
     setTicked(new Set());
     setUnticked(new Set());
@@ -80,6 +83,12 @@ export default function AutoTailor({ resume, result, posting, scoreOf, onApply, 
             {justDone.labels.length > 0 && canUndo && <> <button className="link small" onClick={() => { onUndo(); onDismiss(); }}>Undo all</button></>}
           </p>
         </div>
+      )}
+      {highlighted > 0 && (
+        <p className="small hl-note">
+          New and respelled words are <span className="hl-key">highlighted</span> on the page.{' '}
+          <button className="link small" onClick={onClearHighlights}>Clear highlights</button>
+        </p>
       )}
       <p className="muted small">{LEVEL_NOTE[level]} It never writes new sentences.</p>
 

@@ -13,7 +13,7 @@ import PrivacyPage from './PrivacyPage';
 import { SAMPLE_JD, SAMPLE_RESUME } from './lib/samples';
 import { readResumeFile } from './lib/importResume';
 import { addToSkills, guessCompany, guessJobTitle } from './lib/tailor';
-import { planTailor, type Level } from './lib/autoTailor';
+import { planTailor, spellingHighlights, type Highlight, type Level } from './lib/autoTailor';
 import { backupFileName, makeBackup, readBackup } from './lib/backup';
 import { loadStyle, saveStyle } from './lib/style';
 import { appTitle, deleteAllData, loadApplications, loadDraft, newId, saveApplications, saveDraft, type Application } from './lib/storage';
@@ -44,6 +44,8 @@ export default function App() {
   // What the one-click Auto-tailor just did, shown at the top of the edit page.
   const [autoDone, setAutoDone] = useState<{ level: Level; labels: string[] } | null>(null);
   const [autoLevel, setAutoLevel] = useState<Level>('strong');
+  // Words Snipfit added or respelled, marked in yellow on the page until cleared.
+  const [highlights, setHighlights] = useState<Highlight[]>([]);
 
   // Pages: results (#/), the editor (#/edit) and My applications (#/applications). The hash keeps Back working.
   const [route, setRoute] = useState<Route>(readRoute);
@@ -92,6 +94,7 @@ export default function App() {
     setLastAdded([]);
     setUndoStack([]);
     setAutoDone(null);
+    setHighlights([]);
   };
 
   const loadSample = () => {
@@ -234,13 +237,15 @@ export default function App() {
   const addTerm = (term: Term) => {
     setUndoStack(s => [...s, { resume, added: lastAdded }].slice(-20));
     setResume(addToSkills(resume, term.name, term.group));
+    setHighlights(h => [...h, { word: term.name }]);
     setLastAdded(a => [...a.filter(x => x !== term.name), term.name]);
   };
 
   const scoreOf = useCallback((r: string) => match(cleaned, r).score, [cleaned]);
-  const autoTailor = (next: string, added: string[]) => {
+  const autoTailor = (next: string, added: string[], marks: Highlight[] = []) => {
     setUndoStack(s => [...s, { resume, added: lastAdded }].slice(-20));
     setResume(next);
+    if (marks.length) setHighlights(h => [...h, ...marks]);
     if (added.length) setLastAdded(a => [...a.filter(x => !added.includes(x)), ...added]);
   };
 
@@ -250,7 +255,7 @@ export default function App() {
     const plan = planTailor(resume, result, keptLines.join('\n'), autoLevel);
     const auto = plan.changes.filter(c => c.defaultOn);
     const next = plan.apply(resume, new Set(auto.map(c => c.id)));
-    if (next !== resume) autoTailor(next, []);
+    if (next !== resume) autoTailor(next, [], spellingHighlights(resume, auto));
     setAutoDone({ level: autoLevel, labels: next !== resume ? auto.map(c => c.label) : [] });
     go('edit');
   };
@@ -259,6 +264,7 @@ export default function App() {
     const last = undoStack.at(-1);
     if (!last) return;
     setAutoDone(null);
+    setHighlights([]);
     setResume(last.resume);
     setLastAdded(last.added);
     setUndoStack(s => s.slice(0, -1));
@@ -294,6 +300,8 @@ export default function App() {
           onAutoTailor={autoTailor}
           autoDone={autoDone}
           onDismissAuto={() => setAutoDone(null)}
+          highlights={highlights}
+          onClearHighlights={() => setHighlights([])}
         />
         {dialog}
         {share}

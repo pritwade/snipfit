@@ -18,7 +18,8 @@ export interface Change {
   label: string;
   detail?: string;
   defaultOn: boolean;
-  term?: string; // for 'add': the skill added
+  term?: string; // for 'add': the skill added; for 'spelling': the new spelling
+  from?: string; // for 'spelling': the old spelling
 }
 
 const BULLET = /^\s*([•\-*–·▪●◦➢►✓]|\d+[.)])\s+/;
@@ -194,7 +195,7 @@ export function planTailor(resume: string, result: MatchResult, posting: string,
   });
 
   for (const s of spellings) {
-    changes.push({ id: `spelling:${s.from}`, kind: 'spelling', label: `“${s.from}” → “${s.to}”`, detail: 'Written the way the posting writes it', defaultOn: true });
+    changes.push({ id: `spelling:${s.from}`, kind: 'spelling', label: `“${s.from}” → “${s.to}”`, detail: 'Written the way the posting writes it', defaultOn: true, term: s.to, from: s.from });
   }
 
   for (const t of toAdd) {
@@ -227,7 +228,7 @@ export function planTailor(resume: string, result: MatchResult, posting: string,
           const s = spellings.find(x => `spelling:${x.from}` === c.id);
           if (s) out = applySpelling(out, s);
         } else if (kind === 'add') {
-          const t = toAdd.find(x => x.name === c.term);
+          const t = toAdd.find(x => `add:${x.name}` === c.id);
           if (t) out = addToSkills(out, t.name, t.group);
         } else {
           out = reorderSkills(out, terms);
@@ -241,4 +242,26 @@ export function planTailor(resume: string, result: MatchResult, posting: string,
   };
 
   return { changes, apply };
+}
+
+// ---------- Highlights ----------
+
+// A word to mark on the page. With spots, only in text that holds every piece of one spot,
+// so a respelled word is marked where it changed and not where it was already right.
+export interface Highlight { word: string; spots?: string[][] }
+
+export const pieces = (text: string) =>
+  text.replace(BULLET, '').replace(/^\s*[A-Za-z][A-Za-z0-9 &/+()-]{0,40}:\s+/, '')
+    .split(/[,;|]/).map(p => p.trim().toLowerCase()).filter(Boolean);
+
+// Where the given spelling changes land, worked out on the resume before any change.
+export function spellingHighlights(resume: string, changes: Change[]): Highlight[] {
+  const sp = changes.filter(c => c.kind === 'spelling' && c.from && c.term);
+  const all = (l: string) => sp.reduce((t, c) => applySpelling(t, { from: c.from!, to: c.term!, term: '' }), l);
+  return sp.map(c => ({
+    word: c.term!,
+    spots: resume.split('\n')
+      .filter(l => applySpelling(l, { from: c.from!, to: c.term!, term: '' }) !== l)
+      .map(l => pieces(all(l)).filter(p => p.includes(c.term!.toLowerCase()))),
+  }));
 }

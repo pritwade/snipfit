@@ -564,3 +564,5 @@ a.logo:hover { opacity: 0.8; }
 .at-done ul { margin: 6px 0; padding-left: 18px; }
 .at-done p { margin: 4px 0 0; }
 .at-done .icon { position: absolute; top: 6px; right: 6px; }
+mark.p-hl { background: #fff1a8; color: inherit; border-radius: 2px; padding: 0 1px; box-shadow: 0 0 0 1px #f3d65a inset; }
+.at-done .hl-key { background: #fff1a8; padding: 0 3px; border-radius: 2px; }
