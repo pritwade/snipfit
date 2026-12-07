@@ -626,3 +626,20 @@ a.logo:hover { opacity: 0.8; }
 .letter-foot { display: flex; justify-content: space-between; margin-top: 6px; }
 .note.warn { background: #fbf3e2; color: #8a5a00; border-radius: 8px; padding: 8px 12px; }
 .resume-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* About */
+.about-page { max-width: 820px; margin: 0 auto 40px; }
+.about-hero h1 { font-size: 32px; margin: 8px 0; }
+.about-page .lead { font-size: 17px; line-height: 1.55; }
+.about-actions { display: flex; gap: 10px; margin: 14px 0 6px; }
+.about-page section { margin-top: 34px; }
+.about-page h2 { font-size: 21px; margin-bottom: 10px; }
+.how { padding-left: 22px; line-height: 1.55; }
+.how li { margin: 8px 0; }
+.why { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.why > div { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.why p { margin: 4px 0 0; font-size: 14px; color: var(--muted); line-height: 1.45; }
+.support, .feedback { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; }
+.btn.coffee { background: #ffdd00; color: #1d1d1b; border-color: #e6c700; text-decoration: none; display: inline-block; }
+.foot-links { display: inline-flex; gap: 14px; margin-left: 10px; flex-wrap: wrap; }
+.foot-links a { color: inherit; }

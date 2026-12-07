@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SITE } from './config';
 
 // Plain-language privacy page. Every claim here should stay true; if the app changes
 // (for example, adding analytics), update this page in the same change.
@@ -49,6 +50,16 @@ export default function PrivacyPage({ onDeleteAll }: { onDeleteAll: () => void }
         </p>
       </section>
 
+      {(SITE.feedbackUrl || SITE.supportUrl) && (
+        <section>
+          <h3>Links to other sites</h3>
+          <p>
+            The {[SITE.feedbackUrl && 'Feedback', SITE.supportUrl && 'Buy me a coffee'].filter(Boolean).join(' and ')} link{SITE.feedbackUrl && SITE.supportUrl ? 's open other websites' : ' opens another website'} with
+            {SITE.feedbackUrl && SITE.supportUrl ? ' their' : ' its'} own privacy terms. Snipfit sends nothing with them: they open just like any link.
+          </p>
+        </section>
+      )}
+
       <section>
         <h3>Check it yourself</h3>
         <p>You don't have to take our word for it. On a computer:</p>
@@ -88,6 +99,7 @@ export default function PrivacyPage({ onDeleteAll }: { onDeleteAll: () => void }
         )}
       </section>
 
+      {SITE.contactEmail && <p className="small">Questions about privacy? Email <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a>.</p>}
       <p className="muted small">Last updated December 2026.</p>
     </article>
   );

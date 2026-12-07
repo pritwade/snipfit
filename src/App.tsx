@@ -13,6 +13,8 @@ import SaveDialog, { type SaveFields } from './SaveDialog';
 import TrackerPage from './TrackerPage';
 import PrivacyPage from './PrivacyPage';
 import BuilderPage from './BuilderPage';
+import AboutPage from './AboutPage';
+import { SITE } from './config';
 import { SAMPLE_JD, SAMPLE_RESUME } from './lib/samples';
 import { readResumeFile } from './lib/importResume';
 import { addToSkills, guessCompany, guessJobTitle } from './lib/tailor';
@@ -20,7 +22,7 @@ import { backupFileName, makeBackup, readBackup } from './lib/backup';
 import { loadStyle, saveStyle } from './lib/style';
 import { appTitle, deleteAllData, loadApplications, loadDraft, newId, saveApplications, saveDraft, type Application } from './lib/storage';
 
-type Route = 'home' | 'edit' | 'tracker' | 'privacy' | 'build';
+type Route = 'home' | 'edit' | 'tracker' | 'privacy' | 'build' | 'about';
 
 export default function App() {
   const draft = useMemo(loadDraft, []);
@@ -55,7 +57,7 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
   const go = (r: Route) => {
-    window.location.hash = { home: '#/', edit: '#/edit', tracker: '#/applications', privacy: '#/privacy', build: '#/build' }[r];
+    window.location.hash = { home: '#/', edit: '#/edit', tracker: '#/applications', privacy: '#/privacy', build: '#/build', about: '#/about' }[r];
   };
 
   // Keep the current text in this browser so a refresh doesn't lose it.
@@ -318,6 +320,7 @@ export default function App() {
             <button className={route === 'tracker' ? 'on' : ''} onClick={() => go('tracker')}>
               My applications {apps.length > 0 && <span className="count">{apps.length}</span>}
             </button>
+            <button className={route === 'about' ? 'on' : ''} onClick={() => go('about')}>About</button>
           </nav>
         </div>
         <div className="top-right">
@@ -341,7 +344,9 @@ export default function App() {
         />
       )}
 
-      {route === 'build' ? (
+      {route === 'about' ? (
+        <AboutPage go={go} />
+      ) : route === 'build' ? (
         <BuilderPage hasResume={!!resume.trim()} onUse={takeBuilt} />
       ) : route === 'privacy' ? (
         <PrivacyPage onDeleteAll={deleteEverything} />
@@ -555,7 +560,12 @@ export default function App() {
 
       <footer className="foot">
         Snipfit checks keywords, job title, education and ATS format. No tool can see exactly how an employer's ATS ranks resumes.
-        {' · '}<button className="link small" onClick={() => go('privacy')}>Privacy</button>
+        <span className="foot-links">
+          <button className="link small" onClick={() => go('about')}>About &amp; how to use</button>
+          <button className="link small" onClick={() => go('privacy')}>Privacy</button>
+          {SITE.feedbackUrl && <a className="link small" href={SITE.feedbackUrl} target="_blank" rel="noopener noreferrer">Feedback</a>}
+          {SITE.supportUrl && <a className="link small" href={SITE.supportUrl} target="_blank" rel="noopener noreferrer">☕ Buy me a coffee</a>}
+        </span>
       </footer>
       {dialog}
       {share}
@@ -569,6 +579,7 @@ function readRoute(): Route {
   if (h.startsWith('#/edit')) return 'edit';
   if (h.startsWith('#/privacy')) return 'privacy';
   if (h.startsWith('#/build')) return 'build';
+  if (h.startsWith('#/about')) return 'about';
   if (h.startsWith('#/applications')) return 'tracker';
   return 'home';
 }
