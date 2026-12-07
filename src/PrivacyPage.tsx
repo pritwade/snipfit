@@ -55,7 +55,7 @@ export default function PrivacyPage({ onDeleteAll }: { onDeleteAll: () => void }
           <h3>Links to other sites</h3>
           <p>
             The {[SITE.feedbackUrl && 'Feedback', SITE.supportUrl && 'Buy me a coffee'].filter(Boolean).join(' and ')} link{SITE.feedbackUrl && SITE.supportUrl ? 's open other websites' : ' opens another website'} with
-            {SITE.feedbackUrl && SITE.supportUrl ? ' their' : ' its'} own privacy terms. Snipfit sends nothing with them: they open just like any link.
+            {SITE.feedbackUrl && SITE.supportUrl ? ' their own privacy terms. Snipfit sends nothing with them: they open' : ' its own privacy terms. Snipfit sends nothing with it: it opens'} just like any link.
           </p>
         </section>
       )}
