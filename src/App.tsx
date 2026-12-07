@@ -6,7 +6,7 @@ import { AtsChecksCard, Progress, RequirementsCard, ScoreBreakdown, ScoreRing, T
 import Welcome from './Welcome';
 import ShareCard from './ShareCard';
 import { buildChecklist } from './lib/requirements';
-import EditPage from './EditPage';
+import EditPage, { type DocTab } from './EditPage';
 import ReportCard from './ReportCard';
 import LinksCard from './LinksCard';
 import SaveDialog, { type SaveFields } from './SaveDialog';
@@ -26,6 +26,9 @@ export default function App() {
   const draft = useMemo(loadDraft, []);
   const [jd, setJd] = useState(draft.jd);
   const [resume, setResume] = useState(draft.resume);
+  // The cover letter for the current job. Empty until the user opens the Cover letter tab.
+  const [letter, setLetter] = useState(draft.letter);
+  const [editTab, setEditTab] = useState<DocTab>('page');
   // Sections the user switched back on or off, keyed by heading so edits to the text keep the choice.
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [selected, setSelected] = useState<string | null>(null);
@@ -57,9 +60,9 @@ export default function App() {
 
   // Keep the current text in this browser so a refresh doesn't lose it.
   useEffect(() => {
-    const t = setTimeout(() => saveDraft(jd, resume), 400);
+    const t = setTimeout(() => saveDraft(jd, resume, letter), 400);
     return () => clearTimeout(t);
-  }, [jd, resume]);
+  }, [jd, resume, letter]);
 
   const cleaned = useMemo(() => {
     const c = cleanJD(jd);
@@ -90,6 +93,7 @@ export default function App() {
     setSelected(null);
     setLastAdded([]);
     setUndoStack([]);
+    setLetter('');
   };
 
   // A resume made in the builder becomes the current resume, ready to match against a posting.
@@ -152,6 +156,7 @@ export default function App() {
       jd,
       score: result?.score ?? null,
       startScore: baseline,
+      coverLetter: letter || undefined,
       updatedAt: now,
     } as Application;
     persist([app, ...apps.filter(a => a.id !== app.id)]);
@@ -209,7 +214,9 @@ export default function App() {
     setEditing(false);
     setFileName('');
     resetJobState();
+    setLetter(a.coverLetter ?? '');
     setBaseline(a.startScore ?? a.score);
+    setEditTab('page');
     go('edit');
   };
 
@@ -284,6 +291,11 @@ export default function App() {
           startScore={baseline}
           onShare={() => setShareOpen(true)}
           postingText={keptText(cleaned)}
+          jd={jd}
+          letter={letter}
+          setLetter={setLetter}
+          tab={editTab}
+          setTab={setEditTab}
         />
         {dialog}
         {share}
@@ -430,9 +442,14 @@ export default function App() {
                     <span className="muted small">{fileName ? `${fileName} · ` : ''}{wordCount(resume)} words</span>
                     {lastAdded.length > 0 && <span className="added small">Added for this job: {lastAdded.join(', ')}</span>}
                   </div>
-                  <button className="btn" onClick={() => go('edit')} disabled={!result} title={result ? '' : 'Paste a job posting first'}>
-                    Edit your resume for this job
-                  </button>
+                  <div className="resume-actions">
+                    <button className="btn" onClick={() => { setEditTab('page'); go('edit'); }} disabled={!result} title={result ? '' : 'Paste a job posting first'}>
+                      Edit your resume for this job
+                    </button>
+                    <button className="btn ghost" onClick={() => { setEditTab('letter'); go('edit'); }} disabled={!result} title={result ? '' : 'Paste a job posting first'}>
+                      Write a cover letter
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <>
@@ -483,7 +500,7 @@ export default function App() {
                   </button>
                 </div>
 
-                <ReportCard jobTitle={jobTitle} posting={keptText(cleaned)} resume={resume} result={result} checklist={checklist} />
+                <ReportCard jobTitle={jobTitle} posting={keptText(cleaned)} resume={resume} result={result} checklist={checklist} letter={letter} jd={jd} />
 
                 <AtsChecksCard analysis={result} />
 

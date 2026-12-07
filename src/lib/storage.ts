@@ -29,6 +29,7 @@ export interface Application {
   jd: string;
   score: number | null;
   startScore: number | null; // match before tailoring, for the "52% → 81%" view
+  coverLetter?: string; // the cover letter for this job, if one was written
   createdAt: number;
   updatedAt: number;
 }
@@ -85,19 +86,20 @@ export function saveApplications(list: Application[]): boolean {
   }
 }
 
-export function loadDraft(): { jd: string; resume: string } {
+export function loadDraft(): { jd: string; resume: string; letter: string } {
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
     const d = raw ? JSON.parse(raw) : null;
-    return { jd: typeof d?.jd === 'string' ? d.jd : '', resume: typeof d?.resume === 'string' ? d.resume : '' };
+    const str = (v: unknown) => (typeof v === 'string' ? v : '');
+    return { jd: str(d?.jd), resume: str(d?.resume), letter: str(d?.letter) };
   } catch {
-    return { jd: '', resume: '' };
+    return { jd: '', resume: '', letter: '' };
   }
 }
 
-export function saveDraft(jd: string, resume: string): void {
+export function saveDraft(jd: string, resume: string, letter = ''): void {
   try {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({ jd, resume }));
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ jd, resume, letter }));
   } catch {
     // Not saving the draft is fine; the user still has the text on screen.
   }

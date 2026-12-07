@@ -23,6 +23,8 @@ describe('AI report', () => {
     const blocks = reportBlocks(input());
     const heads = blocks.filter(b => b.kind === 'h1').map(b => (b as { text: string }).text);
     expect(heads).toEqual(['1. Job posting', '2. Current resume', '3. Match report']);
+    const withLetter = reportBlocks({ ...input(), coverLetter: 'Dear Hiring Manager,' }).filter(b => b.kind === 'h1').map(b => (b as { text: string }).text);
+    expect(withLetter.at(-1)).toBe('4. Cover letter draft');
     const all = blocks.map(b => ('text' in b ? b.text : '')).join('\n');
     expect(all).not.toMatch(/instructions|AI assistant/i);
     expect(all).toContain('Where it fits');

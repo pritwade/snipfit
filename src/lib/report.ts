@@ -1,4 +1,4 @@
-// The match report PDF: the job posting, the current resume and what can be changed, in one file.
+// The match report PDF: the job posting, the current resume, what can be changed and a cover letter draft, in one file.
 // Plain, readable text, so it can be attached to an AI chatbot or read by a person.
 
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
@@ -14,6 +14,7 @@ export interface ReportInput {
   resume: string;
   result: Analysis;
   checklist: Checklist | null;
+  coverLetter?: string;
   date?: Date;
 }
 
@@ -109,6 +110,12 @@ export function reportBlocks(r: ReportInput): Block[] {
     b.push({ kind: 'h2', text: `Already in the resume (${result.matched.length})` });
     b.push({ kind: 'p', text: result.matched.map(t => `${t.name}${t.inRequirements ? ' *' : ''}${t.skillsOnly ? ' (only in Skills)' : ''}`).join(', ') + (result.matched.some(t => t.inRequirements) ? '   (* = in the requirements)' : '') });
   }
+  // ---- 4. Cover letter ----
+  if (r.coverLetter?.trim()) {
+    b.push({ kind: 'gap' });
+    b.push({ kind: 'h1', text: '4. Cover letter draft' });
+    b.push({ kind: 'raw', text: r.coverLetter.trim() });
+  }
   return b;
 }
 
@@ -119,7 +126,7 @@ const PAGE_W = 612, PAGE_H = 792, MARGIN = 54;
 export async function buildReportPdf(r: ReportInput): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Match report: ${r.jobTitle}`);
-  pdf.setSubject('Job posting, resume and match report');
+  pdf.setSubject('Job posting, resume, match report and cover letter draft');
   pdf.setCreator('Snipfit');
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);

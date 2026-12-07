@@ -83,6 +83,7 @@ function clean(x: unknown): Application | null {
     jd: str(a.jd),
     score: num(a.score),
     startScore: num(a.startScore),
+    ...(typeof a.coverLetter === 'string' && a.coverLetter ? { coverLetter: a.coverLetter } : {}),
     createdAt: num(a.createdAt) ?? now,
     updatedAt: num(a.updatedAt) ?? now,
   };

@@ -11,6 +11,7 @@ import PageEditor from './PageEditor';
 import StylePanel from './StylePanel';
 import LinksCard from './LinksCard';
 import ReportCard from './ReportCard';
+import CoverLetterPanel from './CoverLetterPanel';
 
 interface Props {
   jobTitle: string;
@@ -29,15 +30,20 @@ interface Props {
   startScore: number | null;
   onShare: () => void;
   postingText: string; // the cleaned posting with its headings
+  jd: string;
+  letter: string;
+  setLetter: (t: string) => void;
+  tab: DocTab;
+  setTab: (t: DocTab) => void;
 }
 
-type DocTab = 'page' | 'text' | 'pdf';
+export type DocTab = 'page' | 'text' | 'pdf' | 'letter';
 type SideTab = 'tailor' | 'design' | 'links';
 
 // The editing page: tools on the left (Tailor, Design, Links), the resume on the right.
 export default function EditPage(p: Props) {
   const [selected, setSelected] = useState<string | null>(null);
-  const [tab, setTab] = useState<DocTab>('page');
+  const { tab, setTab } = p;
   const [side, setSide] = useState<SideTab>('tailor');
   const [style, setStyleState] = useState<ResumeStyle>(loadStyle);
   const setStyle = (s: ResumeStyle) => { setStyleState(s); saveStyle(s); };
@@ -96,6 +102,8 @@ export default function EditPage(p: Props) {
                 resume={p.resume}
                 result={p.result}
                 checklist={p.checklist}
+                letter={p.letter}
+                jd={p.jd}
               />
 
               <div className="card">
@@ -172,8 +180,9 @@ export default function EditPage(p: Props) {
               <button role="tab" aria-selected={tab === 'page'} className={tab === 'page' ? 'on' : ''} onClick={() => setTab('page')}>Edit on page</button>
               <button role="tab" aria-selected={tab === 'text'} className={tab === 'text' ? 'on' : ''} onClick={() => setTab('text')}>Edit text</button>
               <button role="tab" aria-selected={tab === 'pdf'} className={tab === 'pdf' ? 'on' : ''} onClick={() => setTab('pdf')}>PDF preview</button>
+              <button role="tab" aria-selected={tab === 'letter'} className={tab === 'letter' ? 'on' : ''} onClick={() => setTab('letter')}>Cover letter</button>
             </div>
-            <DownloadButtons resume={p.resume} jobTitle={p.jobTitle} style={style} />
+            {tab !== 'letter' && <DownloadButtons resume={p.resume} jobTitle={p.jobTitle} style={style} />}
           </div>
 
           {tab === 'page' && (
@@ -194,6 +203,10 @@ export default function EditPage(p: Props) {
               </p>
               <textarea className="editor" value={p.resume} onChange={e => p.setResume(e.target.value)} spellCheck aria-label="Your resume" />
             </>
+          )}
+
+          {tab === 'letter' && (
+            <CoverLetterPanel letter={p.letter} setLetter={p.setLetter} resume={p.resume} jd={p.jd} analysis={p.result} checklist={p.checklist} style={style} jobTitle={p.jobTitle} />
           )}
 
           {tab === 'pdf' && <ResumePreview resume={p.resume} jobTitle={p.jobTitle} style={style} showDownloads={false} />}

@@ -611,3 +611,18 @@ a.logo:hover { opacity: 0.8; }
 @media (max-width: 900px) { .builder { grid-template-columns: 1fr; } .builder-preview { position: static; max-height: none; } .two { grid-template-columns: 1fr; } }
 .builder-card .field-inner { display: flex; flex-direction: column; gap: 4px; }
 .builder-card .field-inner > span { font-weight: 600; font-size: 13px; }
+
+/* Cover letter */
+.letter-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.letter-bar p { margin: 0; max-width: 460px; }
+.letter-picks summary { cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
+.letter-picks ul { list-style: none; padding: 0; margin: 8px 0 0; }
+.letter-picks li { padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.letter-picks li:first-child { border-top: none; }
+.letter-picks label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.letter-picks label input { margin-top: 3px; }
+.letter-picks .muted { display: block; }
+.letter-editor { min-height: 520px; font-family: inherit; line-height: 1.5; }
+.letter-foot { display: flex; justify-content: space-between; margin-top: 6px; }
+.note.warn { background: #fbf3e2; color: #8a5a00; border-radius: 8px; padding: 8px 12px; }
+.resume-actions { display: flex; gap: 8px; flex-wrap: wrap; }
